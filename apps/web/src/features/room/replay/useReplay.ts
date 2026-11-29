@@ -1,7 +1,7 @@
 import { useMotionValue } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { ActiveMoment, Replay } from "../contract";
-import type { Room } from "../mock";
+import type { Room } from "../model";
 
 // Design `Player`: 0.35% of the timeline every 30ms.
 const SPEED = 0.35 / 30;

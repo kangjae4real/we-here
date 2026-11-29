@@ -20,7 +20,7 @@ import { Toast } from "@/features/ui/feedback";
 import { AvatarPair, Logo } from "@/features/ui/marks";
 import { easeOut, easeOutCubic, press } from "@/features/ui/motion";
 import { cn } from "@/lib/utils";
-import type { Room } from "../mock";
+import type { Room } from "../model";
 
 /** Floating room pill: avatars, room name, settings gear. */
 export function TopBar({
@@ -33,7 +33,11 @@ export function TopBar({
   return (
     <div className="absolute top-[calc(16px+env(safe-area-inset-top))] right-4 left-4 z-20 flex h-[52px] items-center rounded-full bg-white pr-1.5 pl-4 shadow-soft md:top-6 md:right-[max(24px,env(safe-area-inset-right))] md:left-auto md:h-12 md:gap-3 md:pr-1">
       <span className="flex min-w-0 flex-1 items-center gap-2.5">
-        <AvatarPair a={room.a.nickname} b={room.b?.nickname} ghostB={!room.b} />
+        <AvatarPair
+          a={room.a?.nickname}
+          b={room.b?.nickname}
+          ghostB={!room.b}
+        />
         <h1 className="truncate text-[16px] font-bold">{room.name}</h1>
       </span>
       <IconButton label="방 설정" onClick={onSettings}>

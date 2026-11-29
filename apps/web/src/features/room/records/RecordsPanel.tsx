@@ -13,7 +13,8 @@ import { Button, LinkBox } from "@/features/ui/controls";
 import { EmptyBlock } from "@/features/ui/feedback";
 import { GhostMark, Mark, Name } from "@/features/ui/marks";
 import { rise } from "@/features/ui/motion";
-import type { Room } from "../mock";
+import { inviteLink } from "@/lib/session";
+import { other, type Person, partner, type Room } from "../model";
 import { BigNumber, FloatingToast, type Notice, Row } from "../shell/chrome";
 
 /** 05 기록 tab, or the S1 (no photos) / S2 (partner not joined) empty states. */
@@ -24,7 +25,7 @@ export function RecordsPanel({
   room: Room;
   onUpload: () => void;
 }) {
-  if (!room.b) return <Waiting roomId={room.id} />;
+  if (!partner(room)) return <Waiting room={room} />;
   if (room.points.length === 0)
     return (
       <div className="pt-6 md:pt-[180px]">
@@ -41,18 +42,18 @@ export function RecordsPanel({
   return (
     <div>
       <div className="grid grid-cols-2 gap-4 pt-2">
-        <div>
-          <Name who="a" className="text-[14px] font-semibold">
-            {room.a.nickname}
-          </Name>
-          <BigNumber n={room.a.photoCount} className="mt-1" />
-        </div>
-        <div>
-          <Name who="b" className="text-[14px] font-semibold">
-            {room.b.nickname}
-          </Name>
-          <BigNumber n={room.b.photoCount} className="mt-1" />
-        </div>
+        {(["a", "b"] as const).map((who) => {
+          // Both seats are taken past the S2 check above.
+          const p = room[who] as Person;
+          return (
+            <div key={who}>
+              <Name who={who} className="text-[14px] font-semibold">
+                {p.nickname}
+              </Name>
+              <BigNumber n={p.photoCount} className="mt-1" />
+            </div>
+          );
+        })}
       </div>
       <div className="my-3 h-px bg-line" />
       <Row
@@ -91,7 +92,7 @@ export function RecordsPanel({
                 transition={{ duration: 0.3, delay: 0.1 + i * 0.04 }}
                 className="relative aspect-square overflow-hidden rounded-[12px] bg-muted"
               >
-                {/* biome-ignore lint/performance/noImgElement: local sample photos, no optimization needed in a 120px tile */}
+                {/* biome-ignore lint/performance/noImgElement: signed 320px API thumbnails, nothing left to optimize in a 120px tile */}
                 <img src={p.src} alt="" className="size-full object-cover" />
                 <span className="absolute top-1.5 left-1.5">
                   <Mark who={p.who} size={14} />
@@ -107,20 +108,18 @@ export function RecordsPanel({
 
 const noop = () => () => {};
 
-/** S2: invite link for the partner who hasn't joined yet. */
-function Waiting({ roomId }: { roomId: string }) {
-  const host = useSyncExternalStore(
+/** S2: invite link for the partner who hasn't joined yet (or a new one after someone left). */
+function Waiting({ room }: { room: Room }) {
+  const url = useSyncExternalStore(
     noop,
-    () => window.location.host,
-    () => "we-here.app",
+    () => (room.inviteSecret ? inviteLink(room.id, room.inviteSecret) : ""),
+    () => "",
   );
   const [notice, setNotice] = useState<Notice | null>(null);
-  // shortcut: the API's invite link also carries `#<inviteSecret>`; add it when room data comes from the API.
-  const path = `/r/${roomId}/join`;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      await navigator.clipboard.writeText(url);
       setNotice({ text: "링크를 복사했어" });
     } catch {
       // No clipboard (plain-http LAN testing) or permission denied.
@@ -129,7 +128,6 @@ function Waiting({ roomId }: { roomId: string }) {
   }
 
   async function share() {
-    const url = `${window.location.origin}${path}`;
     if (!("share" in navigator)) return copy();
     // Dismissing the share sheet rejects; that's not an error worth showing.
     await navigator.share({ title: "we-here", url }).catch(() => {});
@@ -147,10 +145,11 @@ function Waiting({ roomId }: { roomId: string }) {
       </span>
       <p className="text-[18px] font-bold">상대가 아직 안 들어왔어</p>
       <p className="mt-1.5 text-[14px] font-medium text-sub">
-        들어오면 주황 마름모가 지도에 생겨
+        들어오면 {other(room.me) === "b" ? "주황 마름모" : "초록 동그라미"}가
+        지도에 생겨
       </p>
       <div className="mt-6 w-full">
-        <LinkBox url={`${host}${path}`} onCopy={copy} />
+        <LinkBox url={url.replace(/^https?:\/\//, "")} onCopy={copy} />
       </div>
       <Button
         onClick={share}

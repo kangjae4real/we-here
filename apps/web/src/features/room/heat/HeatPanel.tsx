@@ -6,7 +6,7 @@ import { useId } from "react";
 import { EmptyBlock } from "@/features/ui/feedback";
 import { press, rise, spring } from "@/features/ui/motion";
 import { cn } from "@/lib/utils";
-import type { Room } from "../mock";
+import type { Room } from "../model";
 
 const BADGE = [
   "bg-heat-3 text-white",

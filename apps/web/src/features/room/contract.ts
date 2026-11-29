@@ -1,5 +1,5 @@
 import type { MotionValue } from "motion/react";
-import type { LatLng } from "./mock";
+import type { LatLng } from "./model";
 
 // Shared contract between the room shell (RoomScreen) and the feature panels.
 // Change a type here only together with every component that consumes it.
@@ -62,10 +62,13 @@ export type Replay = {
 
 /** Chat state, owned by `useChat` (chat/useChat.ts) so it survives tab switches. */
 export type Chat = {
-  messages: import("./mock").ChatMessage[];
+  messages: import("./model").ChatMessage[];
   typing: boolean;
   ask: (question: string) => void;
   retry: () => void;
   usedToday: number;
   limited: boolean;
 };
+
+/** What a panel needs to call the API for this room: the participant token, and a poll right now. */
+export type Session = { token: string; refresh: () => void };

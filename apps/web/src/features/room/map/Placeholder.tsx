@@ -4,7 +4,7 @@ import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { easeOutCubic } from "@/features/ui/motion";
 import type { MapInset, MapScene } from "../contract";
-import { MAP_LABELS, type Room } from "../mock";
+import { MAP_LABELS, type Room } from "../model";
 import {
   frame,
   ORIGIN,

@@ -5,7 +5,7 @@ import { type ReactNode, type Ref, useEffect, useState } from "react";
 import { sparklePath } from "@/features/ui/marks";
 import { blink, easeOut, twinkle, useLoop } from "@/features/ui/motion";
 import type { MapScene, MomentPhase } from "../contract";
-import type { Moment, Room, Who } from "../mock";
+import type { Moment, Room, Who } from "../model";
 import {
   type Dot,
   densest,

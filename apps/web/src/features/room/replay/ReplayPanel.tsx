@@ -8,7 +8,7 @@ import { EmptyBlock } from "@/features/ui/feedback";
 import { press } from "@/features/ui/motion";
 import { cn } from "@/lib/utils";
 import type { Replay } from "../contract";
-import type { Room } from "../mock";
+import type { Room } from "../model";
 import { TimeSlider } from "./TimeSlider";
 import { timeline } from "./useReplay";
 
@@ -179,6 +179,7 @@ function MomentList({ room, replay }: Props) {
                 alt=""
                 width={44}
                 height={44}
+                unoptimized
                 className="absolute top-0 left-0 size-11 -rotate-6 rounded-[8px] border-2 border-white object-cover shadow-soft"
               />
               <Image
@@ -186,6 +187,7 @@ function MomentList({ room, replay }: Props) {
                 alt=""
                 width={44}
                 height={44}
+                unoptimized
                 className="absolute top-1 right-0 size-11 rotate-6 rounded-[8px] border-2 border-white object-cover shadow-soft"
               />
             </span>

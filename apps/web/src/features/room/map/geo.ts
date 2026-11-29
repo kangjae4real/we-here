@@ -1,5 +1,5 @@
 import type { MapInset, MapScene } from "../contract";
-import type { LatLng, Room, Who } from "../mock";
+import type { LatLng, Room, Who } from "../model";
 
 /** World units: Web Mercator pixels at zoom 16 (256px tiles), same as Naver's point × 2^16. */
 export type XY = { x: number; y: number };

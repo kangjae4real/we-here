@@ -1,32 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import type { Chat } from "../contract";
-import {
-  type ChatMessage,
-  cannedAnswer,
-  type Room,
-  suggestedQuestions,
-} from "../mock";
+import type { Chat, Session } from "../contract";
+import type { ChatMessage, Room } from "../model";
+
+const cannedAnswer = (_: string) => ({ text: "" });
 
 const REPLY_MS = 900;
 const FAIL_TEXT = "답을 못 가져왔어. 다시 물어봐줄래?";
 
 // A room that already hit today's limit (S6) obviously talked today: show that exchange.
-function seed(room: Room): ChatMessage[] {
-  if (room.chat.usedToday < room.chat.limit) return [];
-  const q = suggestedQuestions[1];
-  return [
-    { id: "seed-q", role: "user", text: q },
-    { id: "seed-a", role: "ai", ...cannedAnswer(q) },
-  ];
+function seed(_room: Room): ChatMessage[] {
+  return [];
 }
 
-export function useChat(room: Room): Chat {
+export function useChat(room: Room, _session: Session): Chat {
   const [messages, setMessages] = useState(() => seed(room));
   // The question awaiting an answer. Kept in state, not a timer ref, so a room hidden
   // and shown again by Next's Activity cache restarts the reply instead of hanging.
   const [pending, setPending] = useState<string | null>(null);
-  const [usedToday, setUsedToday] = useState(room.chat.usedToday);
-  const failNext = useRef(room.chat.failsNext ?? false);
+  const [usedToday, setUsedToday] = useState(room.chat.used);
+  const failNext = useRef(false);
   const nextId = useRef(0);
   const typing = pending !== null;
   const limited = usedToday >= room.chat.limit;

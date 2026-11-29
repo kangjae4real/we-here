@@ -16,7 +16,8 @@ import { josa } from "@/features/ui/josa";
 import { Name } from "@/features/ui/marks";
 import { easeOut, pop, press, rise } from "@/features/ui/motion";
 import { useIsDesktop } from "@/features/ui/useIsDesktop";
-import type { Room, UploadResult } from "../mock";
+import type { Session } from "../contract";
+import type { Room, UploadResult } from "../model";
 import { BigNumber, FloatingToast, type Notice } from "../shell/chrome";
 
 type Step = "pick" | "reading" | "result";
@@ -27,6 +28,7 @@ export function UploadFlow({
   onDone,
 }: {
   room: Room;
+  session: Session;
   onDone: () => void;
 }) {
   const [step, setStep] = useState<Step>("pick");
@@ -63,11 +65,13 @@ export function UploadFlow({
               {failed.text}
             </Toast>
           )}
-          {step === "pick" && <Pick who={room.a.nickname} onPick={read} />}
+          {step === "pick" && (
+            <Pick who={room[room.me]?.nickname ?? ""} onPick={read} />
+          )}
           {step === "reading" && (
             <Reading
               files={files}
-              fails={!!room.upload.fails}
+              fails={false}
               onEnd={(ok) => {
                 setStep(ok ? "result" : "pick");
                 if (!ok)
@@ -81,7 +85,7 @@ export function UploadFlow({
           )}
           {step === "result" && (
             <Result
-              upload={room.upload}
+              upload={{ ok: files.length, noLocation: 0, noTime: 0 }}
               onHowTo={() => setStep("pick")}
               onDone={onDone}
             />

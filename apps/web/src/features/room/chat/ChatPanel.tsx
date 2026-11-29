@@ -14,7 +14,7 @@ import { Chip, TextField } from "@/features/ui/controls";
 import { blink, press, spring } from "@/features/ui/motion";
 import { cn } from "@/lib/utils";
 import type { Chat } from "../contract";
-import { type ChatMessage, type Room, suggestedQuestions } from "../mock";
+import { type ChatMessage, type Room, suggestedQuestions } from "../model";
 
 const ICON = { size: 14, strokeWidth: 2 } as const;
 // Stretches a pill's hit area to 44px tall without changing how it looks.

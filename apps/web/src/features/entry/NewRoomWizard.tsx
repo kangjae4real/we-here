@@ -25,6 +25,8 @@ import {
   spring,
   useLoop,
 } from "@/features/ui/motion";
+import { ApiError, call, type Schemas } from "@/lib/api";
+import { inviteLink, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Onboard } from "./Onboard";
 
@@ -62,12 +64,19 @@ export function NewRoomWizard() {
   const router = useRouter();
   const id = useId();
   const [values, setValues] = useState(["", "", ""]);
+  const [created, setCreated] = useState<Schemas["CreateRoomResponse"] | null>(
+    null,
+  );
+  const [error, setError] = useState<string | null>(null);
   const urlStep = Math.max(
     0,
     STEP_PARAM.indexOf(useSearchParams().get("step") ?? ""),
   );
-  // A reload or deep link loses the answers: show the first unanswered step and fix the URL.
-  const missing = values.findIndex((v, i) => i < urlStep && !v.trim());
+  // A reload or deep link loses the answers (and the created room): show the first unanswered step and fix the URL.
+  const missing =
+    urlStep === 3 && !created
+      ? 2
+      : values.findIndex((v, i) => i < urlStep && !v.trim());
   const step = missing === -1 ? urlStep : missing;
   useEffect(() => {
     if (missing !== -1) history.replaceState(null, "", href(missing));
@@ -104,10 +113,37 @@ export function NewRoomWizard() {
             variants={slide}
             exit="exit"
             className="relative flex flex-1 flex-col"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              if (!value.trim()) return;
+              if (!value.trim() || sent === step) return;
               setSent(step);
+              // Back from the invite step: the room already exists, don't make another.
+              if (step === 2 && !created) {
+                setError(null);
+                try {
+                  const room = await call<Schemas["CreateRoomResponse"]>(
+                    "/rooms",
+                    {
+                      method: "POST",
+                      json: {
+                        name: values[0].trim(),
+                        nickname: values[1].trim(),
+                        metOn: values[2],
+                      },
+                    },
+                  );
+                  saveToken(room.roomId, room.token);
+                  setCreated(room);
+                } catch (err) {
+                  setSent(-1);
+                  setError(
+                    err instanceof ApiError && err.code === "rate_limited"
+                      ? "방을 너무 많이 만들었어. 조금 뒤에 다시 해줘"
+                      : "방을 못 만들었어. 다시 해볼래?",
+                  );
+                  return;
+                }
+              }
               history.pushState(null, "", href(step + 1));
             }}
           >
@@ -169,11 +205,19 @@ export function NewRoomWizard() {
                     />
                   )}
                 </div>
+                {step === 2 && error && (
+                  <p
+                    role="alert"
+                    className="mt-2 text-[13px] font-semibold text-error"
+                  >
+                    {error}
+                  </p>
+                )}
               </motion.div>
             </AnimatePresence>
             <div className="mt-auto pt-8">
-              <Button type="submit" disabled={!value.trim()}>
-                {step === 2 ? "방 만들기" : "다음"}
+              <Button type="submit" disabled={!value.trim() || sent === step}>
+                {step < 2 ? "다음" : sent === 2 ? "만드는 중…" : "방 만들기"}
               </Button>
             </div>
           </motion.form>
@@ -186,7 +230,13 @@ export function NewRoomWizard() {
             animate="center"
             className="flex flex-1 flex-col"
           >
-            <Invite nick={values[1]} />
+            {created && (
+              <Invite
+                nick={values[1]}
+                roomId={created.roomId}
+                secret={created.inviteSecret}
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -245,12 +295,19 @@ function DateField(input: Omit<ComponentProps<"input">, "type" | "className">) {
 }
 
 /** 03: share the invite link and wait for the other person. */
-function Invite({ nick }: { nick: string }) {
+function Invite({
+  nick,
+  roomId,
+  secret,
+}: {
+  nick: string;
+  roomId: string;
+  secret: string;
+}) {
   const router = useRouter();
   const loop = useLoop();
   const [toast, setToast] = useState<string | null>(null);
-  // shortcut: every new room invites into the sample room; the real id and `#<inviteSecret>` come from the create-room API.
-  const url = `${location.origin}/r/sample/join`;
+  const url = inviteLink(roomId, secret);
 
   useEffect(() => {
     if (!toast) return;
@@ -277,8 +334,7 @@ function Invite({ nick }: { nick: string }) {
         return; // closed the share sheet
       }
     } else if (!(await copy())) return;
-    // shortcut: "waiting" is the fixture room where the partner hasn't joined yet.
-    router.push("/r/waiting");
+    router.push(`/r/${roomId}`);
   };
 
   return (
