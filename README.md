@@ -40,58 +40,55 @@ pnpm install
 
 ### 3. 개발 서버 실행
 
+DB(Postgres)와 api는 Docker 컨테이너로, web은 호스트에서 띄웁니다. 로컬에 Postgres를 설치할 필요 없이 Docker만 있으면 됩니다.
+
 ```bash
-pnpm dev
+docker compose up -d --build                 # Postgres + api. 처음에는 이미지 빌드로 몇 분 걸림
+cp apps/web/.env.example apps/web/.env       # 처음 한 번 (API_URL=http://localhost:4000)
+pnpm dev                                     # web + Storybook
 ```
 
-| 서비스 | 주소 |
-|---|---|
-| web (Next.js) | http://localhost:3000 |
-| api (NestJS) | http://localhost:4000 |
-| Storybook | http://localhost:6006 |
+| 서비스 | 주소 | 실행 위치 |
+|---|---|---|
+| web (Next.js) | http://localhost:3000 | 호스트 (`pnpm dev`) |
+| Storybook | http://localhost:6006 | 호스트 (`pnpm dev`) |
+| api (NestJS) | http://localhost:4000 | 컨테이너 |
+| Postgres | `127.0.0.1:5432` | 컨테이너 |
 
-Turborepo의 터미널 UI에서 세 서버의 로그가 각각 따로 표시됩니다. `Ctrl+C`를 누르면 모두 종료됩니다. Storybook은 시작할 때 브라우저 탭을 자동으로 엽니다.
+Turborepo의 터미널 UI에서 web과 Storybook의 로그가 각각 따로 표시됩니다. `Ctrl+C`를 누르면 둘 다 종료되고, 컨테이너는 `docker compose stop`을 할 때까지 계속 떠 있습니다. Storybook은 시작할 때 브라우저 탭을 자동으로 엽니다.
 
-api는 Postgres와 `apps/api/.env`가 있어야 뜹니다. Postgres는 `docker compose -f compose.dev.yaml up -d db`로 띄우고(접속 주소 `postgres://postgres:postgres@localhost:5432/wehere`), `.env`는 [`apps/api/README.md`](apps/api/README.md#실행)를 보고 준비합니다. web만 띄울 때는 `pnpm --filter web dev`면 되고 Postgres가 필요 없습니다.
+### web이 api를 찾는 방법
+
+브라우저는 api를 직접 부르지 않습니다. web의 `/api/v1/*` 요청을 Next 서버가 `apps/web/.env`의 `API_URL`로 넘깁니다(`next.config.ts`의 `rewrites`). 그래서 api에는 CORS 설정이 없고, api 주소를 바꿀 때는 `API_URL`만 고친 뒤 web 개발 서버를 다시 시작합니다.
+
+```bash
+curl http://localhost:4000/health          # api 직접 호출: {"status":"ok","checks":{"db":"ok"}}
+curl http://localhost:3000/api/v1/health   # web을 거쳐서: 같은 응답
+```
+
+`API_URL`이 없으면 `next dev`와 `next build`가 `API_URL is not set` 오류로 멈춥니다. Storybook은 `API_URL` 없이도 뜹니다. web의 환경 변수는 [`apps/web/.env.example`](apps/web/.env.example)에 설명이 있습니다.
 
 ## Docker 환경
 
-compose 파일은 환경별로 나뉩니다. 둘 다 같은 `Dockerfile`과 `pnpm-lock.yaml`을 쓰고, Docker가 필요합니다.
-
-| 파일 | 프로젝트 이름 | 띄우는 것 |
-|---|---|---|
-| `compose.dev.yaml` | `we-here-dev` | Postgres, api(`nest start --watch`), web(`next dev`). 소스를 bind mount해서 바꾸면 바로 반영 |
-| `compose.prod.yaml` | `we-here` | Postgres, api·web 프로덕션 이미지. 클라우드 인스턴스에도 그대로 사용 |
-
-두 환경은 같은 포트(3000, 4000, 5432)를 쓰므로 한 번에 하나만 띄웁니다. 네이버 지도 키에 `localhost:3000`만 등록되어 있어서 포트를 바꾸지 않았습니다. 프로젝트 이름이 달라서 DB 볼륨도 환경마다 따로 생깁니다.
-
-### 개발 환경
+루트의 `compose.yaml` 하나가 Postgres(`db`)와 api 프로덕션 이미지(`api`)를 띄웁니다. web은 컨테이너로 띄우지 않습니다. 이미지는 루트 `Dockerfile`의 `api` 타깃으로 만듭니다.
 
 ```bash
-docker compose -f compose.dev.yaml up -d          # http://localhost:3000, http://localhost:4000
-docker compose -f compose.dev.yaml logs -f web api
-docker compose -f compose.dev.yaml down
+docker compose up -d --build     # 띄우기. api 소스를 바꿨다면 --build로 이미지를 다시 만듦
+docker compose logs -f api
+docker compose stop              # 멈추기 (데이터 유지)
+docker compose down              # 컨테이너 삭제. DB 볼륨은 남고, -v를 붙이면 DB까지 삭제
 ```
 
-- **의존성 설치:** `up`을 할 때마다 `deps` 서비스가 `pnpm install --frozen-lockfile`을 한 번 실행하고 끝납니다. api와 web은 그다음에 뜹니다.
-- **node_modules와 `.next`:** 컨테이너 볼륨에 따로 두어서, 호스트의 macOS용 바이너리와 섞이지 않습니다.
-- **의존성 추가:** 호스트에서 `pnpm --filter web add <패키지>`로 추가합니다. `package.json`과 `pnpm-lock.yaml`이 바뀌고, 다음 `up` 때 컨테이너에도 같은 버전이 깔립니다. 컨테이너 안에서만 설치한 의존성은 로컬 실행에서 빠지므로 만들지 않습니다.
-- **api 설정:** `apps/api/.env.example`을 기본값으로 쓰고, `apps/api/.env`가 있으면 그 값이 이깁니다. `DATABASE_URL`만 컨테이너 안의 `db`를 가리키도록 바꿔 둡니다.
-- **Postgres만 필요할 때:** `docker compose -f compose.dev.yaml up -d db`로 띄운 뒤 api와 web은 호스트에서 `pnpm dev`로 띄웁니다.
-- **컨테이너 안에서 검사:** `docker compose -f compose.dev.yaml exec web sh -c 'cd apps/web && node_modules/.bin/tsc --noEmit -p .'`
+- **api 설정:** 호스트에서 띄울 때와 같은 파일을 씁니다. `apps/api/.env.example`을 기본값으로 읽고, `apps/api/.env`가 있으면 그 값이 이깁니다. `DATABASE_URL`(컨테이너 안의 `db`)과 `PORT`(4000)만 compose가 고정합니다. `.env`를 바꾸면 `docker compose up -d api`로 컨테이너를 다시 만듭니다.
+- **api 코드를 고치면서 개발할 때:** 컨테이너 api는 소스를 바꿔도 다시 빌드하지 않습니다. `docker compose stop api`로 멈추고 호스트에서 `pnpm --filter api dev`(watch 모드)로 띄웁니다. 같은 포트(4000)라 web 설정은 그대로입니다. 자세한 순서는 [`apps/api/README.md`](apps/api/README.md#실행)에 있습니다.
+- **DB만 필요할 때:** `docker compose up -d db`. api e2e 테스트도 이 DB를 씁니다.
+- **서버에 올릴 때:** 같은 `compose.yaml`을 씁니다. `apps/api/.env`에 `NODE_ENV=production`, `API_DOCS=off`, 새로 만든 `THUMB_SIGNING_SECRET`(32자 이상), 실제 `GEOCODER`·`LLM_*` 값을 넣고 `docker compose up -d --build --remove-orphans`를 실행합니다. 프로젝트 이름이 예전 `compose.prod.yaml`과 같은 `we-here`라서 기존 DB 볼륨을 그대로 쓰고, `--remove-orphans`가 예전 web 컨테이너를 지웁니다.
+  - **예전 `compose.prod.yaml`에서 옮길 때 주의:** 새 `compose.yaml`은 셸 환경 변수와 루트 `.env`를 읽지 않습니다. 예전처럼 `THUMB_SIGNING_SECRET=... docker compose ...`로 넘기던 값을 `apps/api/.env`로 옮기지 않으면, api가 오류 없이 저장소에 있는 개발용 서명 키와 가짜 AI·장소 이름으로 뜨고 Swagger도 열립니다.
+- **web 배포:** `API_URL`에 배포한 api 주소를 넣고 `pnpm --filter web build` → `pnpm --filter web start`. `API_URL`과 `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID`는 빌드할 때 결과물에 들어가므로, 값을 바꾸면 다시 빌드합니다.
 
-### 프로덕션 이미지로 실행
+처음 빌드할 때는 의존성을 모두 내려받느라 몇 분 걸립니다. 이후에는 BuildKit 캐시를 재사용해서 `pnpm-lock.yaml`이 바뀌지 않으면 의존성 내려받기를 건너뜁니다.
 
-```bash
-docker compose -f compose.prod.yaml up -d --build
-curl http://localhost:4000/health   # {"status":"ok","checks":{"db":"ok"}}
-open http://localhost:3000
-docker compose -f compose.prod.yaml down
-```
-
-네이버 지도 키는 빌드할 때 이미지에 들어가므로 `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=... docker compose -f compose.prod.yaml up -d --build`처럼 빌드 명령에 넘깁니다. 프로젝트 이름은 예전 `compose.yaml`과 같은 `we-here`라서, 그 파일로 띄운 서버의 DB 볼륨을 그대로 씁니다.
-
-처음 빌드할 때는 의존성을 모두 내려받느라 몇 분 걸립니다. 이후에는 BuildKit 캐시를 재사용해서 `pnpm-lock.yaml`이 바뀌지 않으면 의존성 설치를 건너뜁니다.
+> 예전 `compose.dev.yaml`(프로젝트 이름 `we-here-dev`)로 띄운 컨테이너가 남아 있으면 포트 3000·4000·5432를 잡고 있어서 `docker compose up`이 `port is already allocated`로 실패합니다. 파일이 없어졌으니 `docker compose -p we-here-dev down`으로 내립니다. 그때 쌓은 로컬 DB는 새 구성으로 옮겨지지 않으니, 필요 없으면 `docker compose -p we-here-dev down -v`로 볼륨까지 지웁니다.
 
 ## 디렉토리 구조
 
@@ -115,6 +112,8 @@ we-here/
 │       ├── nest-cli.json
 │       ├── oxlint.json
 │       └── vitest.config*.ts
+├── compose.yaml                  # Postgres + api 컨테이너 (web은 호스트에서 실행)
+├── Dockerfile                    # api 이미지
 ├── package.json                  # 루트 스크립트 (turbo 호출)
 ├── pnpm-workspace.yaml           # workspace 범위, allowBuilds
 ├── pnpm-lock.yaml                # 모든 앱이 공유하는 lockfile
@@ -146,10 +145,10 @@ allowBuilds:
 
 | 작업 | 설정 | 실행되는 앱 |
 |---|---|---|
-| `build` | 의존 패키지를 먼저 빌드(`^build`), `.env*` 변경도 캐시 키에 포함, 결과물 `.next/**` 캐시 | web, api |
+| `build` | 의존 패키지를 먼저 빌드(`^build`), `.env*`와 `API_URL` 변경도 캐시 키에 포함, 결과물 `.next/**` 캐시 | web, api |
 | `lint` | 의존 패키지의 lint를 먼저 실행(`^lint`) | web(Biome), api(oxlint) |
 | `check-types` | 의존 패키지를 먼저 실행(`^check-types`) | 현재 없음 (스크립트를 정의한 앱이 없음) |
-| `dev` | 캐시 안 함, 계속 실행되는 작업(`persistent`) | web, api |
+| `dev` | 캐시 안 함, 계속 실행되는 작업(`persistent`), `API_URL` 전달 | web, api (루트 `pnpm dev`는 web만) |
 | `storybook` | 캐시 안 함, 계속 실행되는 작업(`persistent`) | web |
 
 `"ui": "tui"` 설정 때문에 여러 작업을 동시에 실행하면 작업별로 로그 창이 나뉜 터미널 UI가 뜹니다. 로그를 한 줄로 이어서 보고 싶으면 `--ui=stream`을 붙입니다.
@@ -172,8 +171,8 @@ pnpm --filter api test
 
 | 명령 | 내용 |
 |---|---|
-| `pnpm dev` | `turbo run dev storybook`: web, api 개발 서버와 Storybook을 함께 실행 |
-| `pnpm build` | `turbo run build`: web, api 빌드 |
+| `pnpm dev` | `turbo run dev storybook --filter=web`: web 개발 서버와 Storybook을 함께 실행 (api는 컨테이너) |
+| `pnpm build` | `turbo run build`: web, api 빌드 (web은 `API_URL` 필요) |
 | `pnpm lint` | `turbo run lint`: web(Biome), api(oxlint) 검사 |
 | `pnpm check-types` | `turbo run check-types`: 현재는 실행되는 작업이 없음 |
 | `pnpm format` | Prettier로 모든 `ts`/`tsx`/`md` 파일 포맷 (web 파일도 포함) |
@@ -197,7 +196,7 @@ pnpm --filter api test
 
 ### 주요 설정
 
-- **`next.config.ts`**: `cacheComponents`, `partialPrefetching`, `reactCompiler`를 켜두었습니다. CSS는 Turbopack 로더인 `@tailwindcss/turbopack`이 처리하므로 PostCSS 설정 파일이 없습니다.
+- **`next.config.ts`**: `cacheComponents`, `partialPrefetching`, `reactCompiler`를 켜두었습니다. `rewrites`가 `/api/v1/*`를 `API_URL`로 프록시합니다([web이 api를 찾는 방법](#web이-api를-찾는-방법)). CSS는 Turbopack 로더인 `@tailwindcss/turbopack`이 처리하므로 PostCSS 설정 파일이 없습니다.
 - **경로 별칭**: `@/*`는 `src/*`를 가리킵니다 (`tsconfig.json`).
 - **폰트**: `src/app/fonts.ts`에서 `next/font`로 Geist(`--font-sans`)와 Geist Mono(`--font-geist-mono`)를 정의합니다. `layout.tsx`와 Storybook이 이 파일을 함께 import하므로, 폰트를 바꿀 때는 여기만 수정하면 됩니다.
 - **테마**: `src/app/globals.css`에 shadcn/ui 색상 토큰(라이트 `:root`, 다크 `.dark`)이 있습니다. 다크 모드는 `<html>`에 `dark` 클래스가 붙으면 적용됩니다. `@theme inline`에는 we-here 디자인 토큰(`--color-bg`, `--color-ink`, `--color-sub`, `--color-butter`, 참여자 색 `--color-a`·`--color-b`, 히트맵 `--color-heat-1~3` 등)이 있어서 `bg-bg`, `text-sub`, `bg-a`처럼 Tailwind 유틸리티로 씁니다. 라이트 `:root`의 shadcn/ui 토큰도 같은 팔레트로 맞춰 두었고, 숫자 폭을 맞출 때는 `tnum` 유틸리티를 씁니다.
@@ -247,7 +246,7 @@ shadcn CLI는 세미콜론 없이 코드를 생성하기 때문에 Biome 포맷�
 
 ## 브랜치와 커밋
 
-- PR과 `develop`/`main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 `.node-version`의 Node에서 `pnpm lint`, api 단위·e2e 테스트, `docker compose -f compose.prod.yaml build`를 실행합니다.
+- PR과 `develop`/`main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 `.node-version`의 Node에서 `pnpm lint`, web 빌드, api 단위·e2e 테스트, `docker compose build`(api 이미지)를 실행합니다.
 - 작업 브랜치는 `develop`에서 만들고, PR도 `develop`으로 올립니다.
 - 커밋 메시지는 `chore: ...`, `docs: ...` 같은 Conventional Commits 형식을 따릅니다.
 
@@ -257,9 +256,9 @@ shadcn CLI는 세미콜론 없이 코드를 생성하기 때문에 Biome 포맷�
 
 새로 추가한 의존성에 빌드 스크립트가 있는데, 실행해도 되는지 아직 정하지 않았다는 뜻입니다. pnpm이 루트 `pnpm-workspace.yaml`의 `allowBuilds`에 `<패키지>: set this to true or false`라는 줄을 자동으로 추가해 둡니다. 이 값을 `true`(실행) 또는 `false`(실행 안 함)로 바꾼 뒤 다시 설치하세요.
 
-### `EADDRINUSE: address already in use` (포트 3000 또는 6006)
+### `EADDRINUSE: address already in use` (포트 3000, 4000 또는 6006)
 
-이전에 띄운 서버가 아직 떠 있는 경우입니다. 포트를 잡고 있는 프로세스를 찾아 종료합니다.
+이전에 띄운 서버가 아직 떠 있는 경우입니다. 포트 4000이면 api 컨테이너가 떠 있는 상태에서 `pnpm --filter api dev`를 한 것이니 `docker compose stop api`를 먼저 합니다. 그 밖에는 포트를 잡고 있는 프로세스를 찾아 종료합니다.
 
 ```bash
 lsof -nP -iTCP:6006 -sTCP:LISTEN   # PID 확인

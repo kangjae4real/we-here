@@ -6,19 +6,25 @@ we-here의 NestJS 12 API 서버입니다. 방, 사진, 스냅샷(스친 순간·
 
 ## 실행
 
-API는 Postgres와 `apps/api/.env`가 있어야 뜹니다.
+API는 Postgres와 함께 Docker 컨테이너로 띄우는 것이 기본입니다. 로컬에 Postgres를 설치하지 않습니다.
 
 ```bash
-docker compose -f compose.dev.yaml up -d db   # Postgres 16, 127.0.0.1:5432
-cp apps/api/.env.example apps/api/.env   # 처음 한 번
-pnpm --filter api dev                    # 포트 4000 (PORT로 변경)
+docker compose up -d --build             # Postgres 16(127.0.0.1:5432) + api(포트 4000)
 curl http://localhost:4000/health        # {"status":"ok","checks":{"db":"ok"}}
 open http://localhost:4000/docs          # Swagger UI
 ```
 
-루트 `pnpm dev`도 api의 `dev`(`nest start --watch`)를 함께 실행합니다.
+컨테이너 api는 소스를 바꿔도 다시 빌드하지 않습니다. api 코드를 고치면서 띄울 때는 컨테이너 api를 멈추고 호스트에서 watch 모드로 띄웁니다. 포트가 같아서 web 설정은 그대로입니다.
 
-서버는 시작할 때 `apps/api/.env`를 읽고, 마이그레이션(`migrations/*.sql`)을 자동으로 적용합니다. `.env.example`의 값 그대로면 외부 키 없이 모든 API가 동작합니다. AI 채팅과 장소 이름은 가짜 값을 돌려줍니다.
+```bash
+docker compose stop api                  # 처음부터라면 docker compose up -d db
+cp apps/api/.env.example apps/api/.env   # 처음 한 번
+pnpm --filter api dev                    # 포트 4000 (PORT로 변경)
+```
+
+루트 `pnpm dev`는 web과 Storybook만 띄우고 api는 띄우지 않습니다.
+
+서버는 시작할 때 env를 읽고(호스트에서는 `apps/api/.env`, 컨테이너에서는 `.env.example` 위에 `apps/api/.env`를 덮은 값), 마이그레이션(`migrations/*.sql`)을 자동으로 적용합니다. `.env.example`의 값 그대로면 외부 키 없이 모든 API가 동작합니다. AI 채팅과 장소 이름은 가짜 값을 돌려줍니다.
 
 API를 직접 호출해 보려면 [Swagger로 API 써 보기](#swagger로-api-써-보기)와 [curl로 처음부터 끝까지 써 보기](#curl로-처음부터-끝까지-써-보기)를 보세요.
 
@@ -32,7 +38,7 @@ API를 직접 호출해 보려면 [Swagger로 API 써 보기](#swagger로-api-�
 | `/docs/openapi.json` | OpenAPI 3.1 문서 (JSON) |
 | `/docs/openapi.yaml` | 같은 문서 (YAML) |
 
-`API_DOCS=off`이거나 `NODE_ENV=production`이면 세 주소 모두 404입니다. 프로덕션 이미지(`docker compose -f compose.prod.yaml`)는 `NODE_ENV=production`이라 기본으로 꺼져 있습니다.
+`API_DOCS=off`이거나 `NODE_ENV=production`이면 세 주소 모두 404입니다. `docker compose`의 api 컨테이너는 `.env.example`의 `API_DOCS=on`을 읽어서 켜져 있습니다. 서버에 올릴 때는 `apps/api/.env`에 `API_DOCS=off`를 넣습니다.
 
 ### 화면 읽는 법
 
@@ -109,11 +115,11 @@ curl -s $B/rooms/$RID/chat/messages -H "X-Participant-Token: $TB" | jq '.message
 
 ## 로컬 개발 팁
 
-- **`.env`를 바꾸면 서버를 다시 시작**해야 합니다. watch 모드는 소스 파일만 보고 `.env`는 시작할 때 한 번 읽습니다.
+- **`.env`를 바꾸면 서버를 다시 시작**해야 합니다. watch 모드는 소스 파일만 보고 `.env`는 시작할 때 한 번 읽습니다. 컨테이너 api는 `docker compose up -d api`로 다시 만듭니다.
 - **AI 오류 화면 확인**: `LLM_FAKE_SCENARIO`를 `length`(잘림), `mid_error`(중간 실패), `rate_limited`(429), `error`(502) 등으로 바꾸면 실제 모델 없이 오류 상황을 만들 수 있습니다. 스트리밍을 눈으로 보려면 `LLM_FAKE_DELAY_MS=300` 정도로 둡니다.
 - **429 `rate_limited`가 나면**: 방 만들기·참여는 IP당 1시간 10번이 기본입니다. 테스트 중에는 `.env`에서 `ROOM_CREATE_LIMIT_PER_HOUR`를 크게 올립니다. 이 한도는 메모리에만 있어서 서버를 다시 시작해도 풀립니다.
-- **DB 직접 보기**: `docker compose -f compose.dev.yaml exec db psql -U postgres -d wehere`
-- **로컬 데이터 전부 지우기**: `docker compose -f compose.dev.yaml down -v`로 DB 볼륨까지 지운 뒤 `docker compose -f compose.dev.yaml up -d db`. 서버를 다시 띄우면 마이그레이션이 다시 적용됩니다.
+- **DB 직접 보기**: `docker compose exec db psql -U postgres -d wehere`
+- **로컬 데이터 전부 지우기**: `docker compose down -v`로 DB 볼륨까지 지운 뒤 `docker compose up -d`. api가 뜰 때 마이그레이션이 다시 적용됩니다.
 - **요청 추적**: 모든 응답의 `x-request-id` 헤더와 오류 본문의 `requestId`가 같은 값입니다. 500 `internal_error`는 서버 로그에 `requestId=...`와 스택이 남으니 이 값으로 찾습니다.
 
 ## 스크립트
@@ -155,7 +161,7 @@ Vitest의 `globals`가 켜져 있어서 `describe`, `it`, `expect`를 import 없
 ### e2e 테스트
 
 ```bash
-docker compose -f compose.dev.yaml up -d db
+docker compose up -d db
 pnpm --filter api test:e2e
 ```
 
