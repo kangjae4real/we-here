@@ -59,23 +59,40 @@ const STEP_PARAM = ["", "1", "2", "invite"];
 const href = (step: number) =>
   step ? `/new?step=${STEP_PARAM[step]}` : "/new";
 
+type Created = { room: Schemas["CreateRoomResponse"]; nick: string };
+
+/**
+ * The room made in this tab, kept in sessionStorage: phones often reload the tab while
+ * the user is off sharing the link, and the invite step must not make a second room.
+ */
+const CREATED_KEY = "we-here:new-room";
+function savedRoom(): Created | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(CREATED_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
 /** 02a–02c: room name, my nickname, first-met date; then 03: invite. */
 export function NewRoomWizard() {
   const router = useRouter();
   const id = useId();
-  const [values, setValues] = useState(["", "", ""]);
-  const [created, setCreated] = useState<Schemas["CreateRoomResponse"] | null>(
-    null,
+  const stepParam = useSearchParams().get("step") ?? "";
+  // Only a reload on the invite step picks the room back up; a fresh /new starts over.
+  // useSearchParams keeps this page client-rendered, so storage is there on the first render.
+  const [created, setCreated] = useState<Created | null>(() =>
+    stepParam === "invite" ? savedRoom() : null,
   );
+  const [values, setValues] = useState(() => ["", created?.nick ?? "", ""]);
   const [error, setError] = useState<string | null>(null);
-  const urlStep = Math.max(
-    0,
-    STEP_PARAM.indexOf(useSearchParams().get("step") ?? ""),
-  );
+  const urlStep = Math.max(0, STEP_PARAM.indexOf(stepParam));
   // A reload or deep link loses the answers (and the created room): show the first unanswered step and fix the URL.
   const missing =
-    urlStep === 3 && !created
-      ? 2
+    urlStep === 3
+      ? created
+        ? -1
+        : 2
       : values.findIndex((v, i) => i < urlStep && !v.trim());
   const step = missing === -1 ? urlStep : missing;
   useEffect(() => {
@@ -133,7 +150,11 @@ export function NewRoomWizard() {
                     },
                   );
                   saveToken(room.roomId, room.token);
-                  setCreated(room);
+                  const made = { room, nick: values[1].trim() };
+                  try {
+                    sessionStorage.setItem(CREATED_KEY, JSON.stringify(made));
+                  } catch {}
+                  setCreated(made);
                 } catch (err) {
                   setSent(-1);
                   setError(
@@ -232,9 +253,9 @@ export function NewRoomWizard() {
           >
             {created && (
               <Invite
-                nick={values[1]}
-                roomId={created.roomId}
-                secret={created.inviteSecret}
+                nick={created.nick}
+                roomId={created.room.roomId}
+                secret={created.room.inviteSecret}
               />
             )}
           </motion.div>
@@ -334,6 +355,9 @@ function Invite({
         return; // closed the share sheet
       }
     } else if (!(await copy())) return;
+    try {
+      sessionStorage.removeItem(CREATED_KEY);
+    } catch {}
     router.push(`/r/${roomId}`);
   };
 
