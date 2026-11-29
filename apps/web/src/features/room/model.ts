@@ -32,7 +32,13 @@ export type ChatMessage = {
   evidence?: string;
   error?: boolean;
 };
-export type UploadResult = { ok: number; noLocation: number; noTime: number };
+/** 06c/06d counts. `ok` = saved + already there; `unreadable` = files exifr couldn't read + photos the API rejected. */
+export type UploadResult = {
+  ok: number;
+  noLocation: number;
+  noTime: number;
+  unreadable: number;
+};
 
 export type Person = {
   id: string;
