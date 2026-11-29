@@ -64,14 +64,22 @@ export function useRoom(roomId: string) {
     // planted `#t=` link can't wipe a seat that works (E25).
     if (t && stored && t !== stored) {
       let live = true;
+      // Only a 401/404 proves the link dead; on a network error or 5xx keep it in the
+      // address bar, so a reload tries it again.
+      let unsure = false;
       call(`/rooms/${roomId}`, { token: t })
         .then(
           () => saveToken(roomId, t),
-          () => {},
+          (e) => {
+            unsure = !(
+              e instanceof ApiError &&
+              (e.status === 401 || e.status === 404)
+            );
+          },
         )
         .finally(() => {
           if (!live) return;
-          clearTokenFromUrl();
+          if (!unsure) clearTokenFromUrl();
           setToken(getToken(roomId));
         });
       return () => {

@@ -26,7 +26,7 @@ import {
   useLoop,
 } from "@/features/ui/motion";
 import { ApiError, call, type Schemas } from "@/lib/api";
-import { inviteLink, saveToken } from "@/lib/session";
+import { getToken, inviteLink, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Onboard } from "./Onboard";
 
@@ -141,44 +141,60 @@ export function NewRoomWizard() {
               if (!value.trim() || sent === step) return;
               setSent(step);
               const answers = values.map((v, i) => (i < 2 ? v.trim() : v));
-              // Back from the invite step with the same answers: the room exists, don't make
-              // another. Changed answers make a new room (name and nickname can't be edited later).
-              if (
-                step === 2 &&
-                created?.values?.join("\n") !== answers.join("\n")
-              ) {
+              if (step === 2) {
                 setError(null);
-                try {
-                  const room = await call<Schemas["CreateRoomResponse"]>(
-                    "/rooms",
-                    {
-                      method: "POST",
-                      json: {
-                        name: answers[0],
-                        nickname: answers[1],
-                        metOn: answers[2],
-                      },
-                    },
-                  );
-                  saveToken(room.roomId, room.token);
-                  const made = {
-                    room: {
-                      roomId: room.roomId,
-                      inviteSecret: room.inviteSecret,
-                    },
-                    values: answers,
-                    nick: answers[1],
-                  };
+                const remember = (made: Created) => {
                   try {
                     sessionStorage.setItem(CREATED_KEY, JSON.stringify(made));
                   } catch {}
                   setCreated(made);
+                };
+                // Back from the invite step: same name and nickname keep the room (the invite
+                // may be out already) and a new date is saved on it. Those two can't be edited
+                // later, so changing them makes a new room.
+                const keep =
+                  created?.values?.slice(0, 2).join("\n") ===
+                  answers.slice(0, 2).join("\n");
+                try {
+                  if (created && keep) {
+                    if (created.values[2] !== answers[2]) {
+                      await call(`/rooms/${created.room.roomId}`, {
+                        method: "PATCH",
+                        token: getToken(created.room.roomId) ?? undefined,
+                        json: { metOn: answers[2] },
+                      });
+                      remember({ ...created, values: answers });
+                    }
+                  } else {
+                    const room = await call<Schemas["CreateRoomResponse"]>(
+                      "/rooms",
+                      {
+                        method: "POST",
+                        json: {
+                          name: answers[0],
+                          nickname: answers[1],
+                          metOn: answers[2],
+                        },
+                      },
+                    );
+                    saveToken(room.roomId, room.token);
+                    remember({
+                      room: {
+                        roomId: room.roomId,
+                        inviteSecret: room.inviteSecret,
+                      },
+                      values: answers,
+                      nick: answers[1],
+                    });
+                  }
                 } catch (err) {
                   setSent(-1);
                   setError(
-                    err instanceof ApiError && err.code === "rate_limited"
-                      ? "방을 너무 많이 만들었어. 조금 뒤에 다시 해줘"
-                      : "방을 못 만들었어. 다시 해볼래?",
+                    created && keep
+                      ? "날짜를 못 바꿨어. 다시 해볼래?"
+                      : err instanceof ApiError && err.code === "rate_limited"
+                        ? "방을 너무 많이 만들었어. 조금 뒤에 다시 해줘"
+                        : "방을 못 만들었어. 다시 해볼래?",
                   );
                   return;
                 }

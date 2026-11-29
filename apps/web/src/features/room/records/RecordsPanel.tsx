@@ -31,10 +31,18 @@ export function RecordsPanel({
   session: Session;
   onUpload: () => void;
 }) {
+  const [notice, setNotice] = useState<Notice | null>(null);
   return (
     <>
-      <SaveLink roomId={room.id} token={session.token} />
-      <Records room={room} session={session} onUpload={onUpload} />
+      <SaveLink roomId={room.id} token={session.token} notify={setNotice} />
+      <Records
+        room={room}
+        session={session}
+        onUpload={onUpload}
+        notify={setNotice}
+      />
+      {/* Up here, so a toast outlives the view that raised it (deleting the last photo empties the tab). */}
+      <FloatingToast notice={notice} onDismiss={() => setNotice(null)} />
     </>
   );
 }
@@ -43,13 +51,14 @@ function Records({
   room,
   session,
   onUpload,
+  notify,
 }: {
   room: Room;
   session: Session;
   onUpload: () => void;
+  notify: (notice: Notice) => void;
 }) {
   const [doomed, setDoomed] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
   if (!partner(room)) return <Waiting room={room} />;
   if (room.points.length === 0)
     return (
@@ -154,13 +163,12 @@ function Records({
               token: session.token,
             });
             session.refresh();
-            setNotice({ text: "사진을 지웠어" });
+            notify({ text: "사진을 지웠어" });
           } catch {
-            setNotice({ text: "못 지웠어. 다시 해볼래?" });
+            notify({ text: "못 지웠어. 다시 해볼래?" });
           }
         }}
       />
-      <FloatingToast notice={notice} onDismiss={() => setNotice(null)} />
     </div>
   );
 }
@@ -170,7 +178,15 @@ function Records({
  * joining a room ask, strongly, to keep my personal link somewhere else. Shown until copied
  * or dismissed.
  */
-function SaveLink({ roomId, token }: { roomId: string; token: string }) {
+function SaveLink({
+  roomId,
+  token,
+  notify,
+}: {
+  roomId: string;
+  token: string;
+  notify: (notice: Notice) => void;
+}) {
   const key = `we-here:link-saved:${roomId}`;
   // The room screen only renders on the client, after its data loads.
   const [saved, setSaved] = useState(() => {
@@ -180,7 +196,6 @@ function SaveLink({ roomId, token }: { roomId: string; token: string }) {
       return false;
     }
   });
-  const [notice, setNotice] = useState<Notice | null>(null);
   const url = personalLink(roomId, token);
 
   function done() {
@@ -193,10 +208,10 @@ function SaveLink({ roomId, token }: { roomId: string; token: string }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setNotice({ text: "내 링크를 복사했어. 카톡 나와의 채팅에 보내 둬" });
+      notify({ text: "내 링크를 복사했어. 카톡 나와의 채팅에 보내 둬" });
       done();
     } catch {
-      setNotice({ text: "복사가 안 됐어. 링크를 길게 눌러 복사해줘" });
+      notify({ text: "복사가 안 됐어. 링크를 길게 눌러 복사해줘" });
     }
   }
 
@@ -223,7 +238,6 @@ function SaveLink({ roomId, token }: { roomId: string; token: string }) {
           </button>
         </div>
       )}
-      <FloatingToast notice={notice} onDismiss={() => setNotice(null)} />
     </>
   );
 }

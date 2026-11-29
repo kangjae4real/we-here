@@ -42,6 +42,9 @@ export function useChat(room: Room, session: Session): Chat {
   const asking = useRef(false);
   const syncing = useRef(false);
   const syncAgain = useRef(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const seq = useRef(0);
   const [quota, setQuota] = useState<Schemas["ChatQuota"]>(room.chat);
   const [seenChat, setSeenChat] = useState(room.chat);
@@ -107,8 +110,16 @@ export function useChat(room: Room, session: Session): Chat {
       } while (syncAgain.current && !asking.current);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) session.refresh();
-      // Network or 5xx: try again soon, or the list stays stale until someone posts.
-      else setTimeout(poll, RETRY_MS);
+      // Network, 5xx or 429: try again soon (one timer at a time), or the list stays
+      // stale until someone posts. Other 4xx won't change on a resend.
+      else if (
+        !(e instanceof ApiError) ||
+        e.status >= 500 ||
+        e.status === 429
+      ) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = setTimeout(poll, RETRY_MS);
+      }
     } finally {
       syncing.current = false;
     }
@@ -126,6 +137,7 @@ export function useChat(room: Room, session: Session): Chat {
   useEffect(() => onRoomChat(room.chat), [room.chat]);
 
   const poll = useEffectEvent(() => void sync());
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(poll, POLL_MS);
