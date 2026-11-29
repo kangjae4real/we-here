@@ -104,9 +104,7 @@ export function frame(
       Math.min(fw, fh) /
       ((mobile ? 2000 : 2750) * unitsPerMeter(scene.focus.lat));
   } else {
-    const pts = room.points
-      .filter((p) => scene.dots === "all" || p.who === "a")
-      .map(toWorld);
+    const pts = room.points.map(toWorld);
     if (scene.dots === "none" || pts.length === 0) {
       c = ORIGIN;
       k = 2 ** (mobile ? -4.6 : -3.4);

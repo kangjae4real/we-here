@@ -62,6 +62,8 @@ const href = (step: number) =>
 // The token itself stays in localStorage only.
 type Created = {
   room: Pick<Schemas["CreateRoomResponse"], "roomId" | "inviteSecret">;
+  /** The answers it was made with, as sent. */
+  values: string[];
   nick: string;
 };
 
@@ -138,8 +140,13 @@ export function NewRoomWizard() {
               e.preventDefault();
               if (!value.trim() || sent === step) return;
               setSent(step);
-              // Back from the invite step: the room already exists, don't make another.
-              if (step === 2 && !created) {
+              const answers = values.map((v, i) => (i < 2 ? v.trim() : v));
+              // Back from the invite step with the same answers: the room exists, don't make
+              // another. Changed answers make a new room (name and nickname can't be edited later).
+              if (
+                step === 2 &&
+                created?.values?.join("\n") !== answers.join("\n")
+              ) {
                 setError(null);
                 try {
                   const room = await call<Schemas["CreateRoomResponse"]>(
@@ -147,9 +154,9 @@ export function NewRoomWizard() {
                     {
                       method: "POST",
                       json: {
-                        name: values[0].trim(),
-                        nickname: values[1].trim(),
-                        metOn: values[2],
+                        name: answers[0],
+                        nickname: answers[1],
+                        metOn: answers[2],
                       },
                     },
                   );
@@ -159,7 +166,8 @@ export function NewRoomWizard() {
                       roomId: room.roomId,
                       inviteSecret: room.inviteSecret,
                     },
-                    nick: values[1].trim(),
+                    values: answers,
+                    nick: answers[1],
                   };
                   try {
                     sessionStorage.setItem(CREATED_KEY, JSON.stringify(made));

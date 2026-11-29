@@ -20,7 +20,8 @@ import {
 } from "./contract";
 import { HeatPanel } from "./heat/HeatPanel";
 import { MapCanvas } from "./MapCanvas";
-import { partner, type Room as RoomData } from "./model";
+import type { Room as RoomData } from "./model";
+import { RoomLoading } from "./RoomLoading";
 import { RecordsPanel } from "./records/RecordsPanel";
 import { MomentCard } from "./replay/MomentCard";
 import { CollapsedReplay, MomentChip, ReplayPanel } from "./replay/ReplayPanel";
@@ -61,15 +62,6 @@ export function RoomScreen() {
       room={state.room}
       session={{ token: state.token, refresh }}
     />
-  );
-}
-
-/** Same look as the route's Suspense fallback, so the handoff doesn't flash. */
-export function RoomLoading({ failing = false }: { failing?: boolean }) {
-  return (
-    <div className="flex h-dvh items-center justify-center bg-land text-[14px] font-medium text-sub">
-      {failing ? "연결이 안 돼서 다시 시도하는 중…" : "방을 여는 중…"}
-    </div>
   );
 }
 
@@ -164,7 +156,11 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
     ) : miniReplay ? (
       <CollapsedReplay room={room} replay={replay} />
     ) : tab === "record" ? (
-      <RecordsPanel room={room} onUpload={() => openFlow("upload")} />
+      <RecordsPanel
+        room={room}
+        session={session}
+        onUpload={() => openFlow("upload")}
+      />
     ) : tab === "replay" ? (
       <ReplayPanel
         room={room}
@@ -190,7 +186,8 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
   const scene: MapScene = {
     dots: room.points.length === 0 ? "none" : "all",
     heat: tab === "heat",
-    ghostB: partner(room) === null,
+    // The blinking ghost is a B diamond near A's dots: only for an empty B seat.
+    ghostB: room.b === null,
     focus:
       tab === "heat" && selected !== null
         ? (room.topPlaces[selected] ?? null)

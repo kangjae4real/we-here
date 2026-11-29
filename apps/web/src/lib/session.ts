@@ -25,20 +25,27 @@ export function dropToken(roomId: string, failed: string) {
   } catch {}
 }
 
-/**
- * Reads `#t=` (my personal link) and `#i=` (invite link). A token is cleared from the
- * address bar so copying it never leaks; `#i=` stays, because the invite is handed on to
- * the join page (and a dev-mode second effect run must still see it).
- */
-export function takeFragment(): { t?: string; i?: string } {
+/** Room ids are 22 base64url characters; anything else never reaches an API path. */
+export const isRoomId = (id: string) => /^[A-Za-z0-9_-]{22}$/.test(id);
+
+/** `#t=` (my personal link) and `#i=` (invite link) from the address bar. */
+export function readFragment(): { t?: string; i?: string } {
   const params = new URLSearchParams(location.hash.slice(1));
-  if (params.has("t"))
+  return { t: params.get("t") ?? undefined, i: params.get("i") ?? undefined };
+}
+
+/**
+ * Removes a `#t=` token from the address bar once it's handled, so copying the URL never
+ * leaks it. `#i=` stays: the invite is handed on to the join page. Not done while reading,
+ * because React's dev mode runs effects twice and the second run must still see it.
+ */
+export function clearTokenFromUrl() {
+  if (new URLSearchParams(location.hash.slice(1)).has("t"))
     history.replaceState(
       history.state,
       "",
       location.pathname + location.search,
     );
-  return { t: params.get("t") ?? undefined, i: params.get("i") ?? undefined };
 }
 
 export const inviteLink = (roomId: string, secret: string) =>

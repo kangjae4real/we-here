@@ -19,6 +19,8 @@ import {
 } from "./thread";
 
 const POLL_MS = 3_000;
+/** After a failed history load. */
+const RETRY_MS = 5_000;
 const FAILED = "답을 못 가져왔어. 다시 물어봐줄래?";
 const CUT = "답변이 중간에 끊겼어";
 const TRUNCATED = "답변이 길어서 잘렸어";
@@ -105,6 +107,8 @@ export function useChat(room: Room, session: Session): Chat {
       } while (syncAgain.current && !asking.current);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) session.refresh();
+      // Network or 5xx: try again soon, or the list stays stale until someone posts.
+      else setTimeout(poll, RETRY_MS);
     } finally {
       syncing.current = false;
     }

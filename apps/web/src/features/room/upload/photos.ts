@@ -1,4 +1,3 @@
-import exifr from "exifr";
 import type { Schemas } from "@/lib/api";
 
 // Upload pipeline pieces for `POST /rooms/{id}/photos` (contract: apps/api/src/photos/photos.controller.ts).
@@ -40,6 +39,7 @@ export async function readMeta(
   file: Blob,
 ): Promise<{ meta: Meta; orientation?: number } | Skip> {
   // Raw strings (reviveValues: false) so dates aren't shifted into this browser's time zone.
+  const exifr = await loadExifr();
   const tags = await exifr
     .parse(file, { pick: PICK, reviveValues: false, translateValues: false })
     .catch(() => null);
@@ -94,6 +94,12 @@ export async function readMeta(
   return { meta, orientation: tags.Orientation };
 }
 
+/** Loaded on the first upload, not with the room page (it also probes Node-only modules at import). */
+const loadExifr = () => import("exifr").then((m) => m.default);
+
+/** SHA-256 needs a secure context: https, or localhost. Plain-http LAN testing has no crypto.subtle. */
+export const canHash = () => typeof crypto !== "undefined" && !!crypto.subtle;
+
 /** PhotoMeta.dedupeKey: SHA-256 hex of `DateTimeOriginal|SubSecTimeOriginal|lat(5)|lng(5)|Make|Model`, missing fields empty. */
 export async function dedupeKey(parts: (string | undefined)[]) {
   const bytes = new TextEncoder().encode(parts.map((p) => p ?? "").join("|"));
@@ -147,7 +153,7 @@ export async function makeThumb(file: File, orientation = 1) {
     );
   } catch {}
   try {
-    const embedded = await exifr.thumbnail(file);
+    const embedded = await (await loadExifr()).thumbnail(file);
     if (embedded)
       return await encode(
         await createImageBitmap(new Blob([new Uint8Array(embedded)])),

@@ -60,7 +60,6 @@ export type Person = {
 export type Room = {
   id: string;
   name: string;
-  revision: number;
   /** My slot. */
   me: Who;
   /** null while that slot is empty (S2: the invited person hasn't joined, or someone left). */
@@ -81,7 +80,7 @@ export type Room = {
   topPlaces: TopPlace[];
   heat: HeatCell[];
   records: { oldest: string; latest: string; placesTogether: number };
-  recentPhotos: { src: string; who: Who }[];
+  recentPhotos: { id: string; src: string; who: Who }[];
   /** Replay timeline bounds, "YYYY-MM" (oldest photo → first met). */
   timeline: { start: string; end: string };
   chat: {
@@ -90,7 +89,6 @@ export type Room = {
     resetAt: string;
     lastMessageId: string | null;
   };
-  photoLimit: number;
 };
 
 export const other = (who: Who): Who => (who === "a" ? "b" : "a");
@@ -211,9 +209,6 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
       minutesApart: e.gapMin,
     });
   }
-  moments.sort(
-    (x, y) => x.month.localeCompare(y.month) || x.date.localeCompare(y.date),
-  );
 
   const brief = (b: Snapshot["stats"]["oldest"]) =>
     b
@@ -227,7 +222,6 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
   return {
     id: room.roomId,
     name: room.name,
-    revision: snap.revision,
     me,
     a: person(bySlot("A")),
     b: person(bySlot("B")),
@@ -274,6 +268,7 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
       .sort((x, y) => y.uploadedAt.localeCompare(x.uploadedAt))
       .slice(0, 6)
       .map((p) => ({
+        id: p.id,
         src: thumbSrc(p.thumbUrl) as string,
         who: whoOf.get(p.participantId) ?? "a",
       })),
@@ -288,6 +283,5 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
       resetAt: room.chat.resetAt,
       lastMessageId: room.chatLastMessageId,
     },
-    photoLimit: room.photoLimit,
   };
 }

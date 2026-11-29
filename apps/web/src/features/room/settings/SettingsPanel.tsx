@@ -3,6 +3,7 @@
 import {
   CalendarHeartIcon,
   ClockIcon,
+  ImageMinusIcon,
   LinkIcon,
   LogOutIcon,
   PencilIcon,
@@ -33,11 +34,18 @@ export function SettingsPanel({
   session: Session;
 }) {
   const router = useRouter();
-  const [confirm, setConfirm] = useState<"clear" | "leave" | null>(null);
+  const [confirm, setConfirm] = useState<"clear" | "photos" | "leave" | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  // The picked date shows at once; the next poll brings the saved value.
+  // The picked date shows at once, until the poll brings it back saved (or a newer one).
   const [metOn, setMetOn] = useState<string | null>(null);
+  const [seenMetOn, setSeenMetOn] = useState(room.metOn);
+  if (room.metOn !== seenMetOn) {
+    setSeenMetOn(room.metOn);
+    setMetOn(null);
+  }
   const dateInput = useRef<HTMLInputElement>(null);
   const me = mine(room);
   const them = partner(room);
@@ -176,6 +184,13 @@ export function SettingsPanel({
             }
           />
         )}
+        {me.photoCount > 0 && (
+          <Row
+            icon={<ImageMinusIcon size={20} strokeWidth={2} />}
+            label="내 사진 모두 지우기"
+            onClick={() => setConfirm("photos")}
+          />
+        )}
         {them && (
           <Row
             icon={<UserMinusIcon size={20} strokeWidth={2} />}
@@ -215,6 +230,26 @@ export function SettingsPanel({
                 token: session.token,
               }),
             { text: "자리를 비웠어. 새 초대 링크로 다시 부를 수 있어" },
+          );
+        }}
+      />
+      <ConfirmDialog
+        open={confirm === "photos"}
+        title="내 사진을 모두 지울까?"
+        desc={`올린 사진 ${me.photoCount}장이 지도와 스친 순간에서 빠져. 방과 채팅은 그대로야.`}
+        confirm="지우기"
+        danger
+        onCancel={() => setConfirm(null)}
+        onConfirm={async () => {
+          setConfirm(null);
+          if (busy) return;
+          await change(
+            () =>
+              call(`${base}/participants/me/photos`, {
+                method: "DELETE",
+                token: session.token,
+              }),
+            { text: "내 사진을 모두 지웠어" },
           );
         }}
       />

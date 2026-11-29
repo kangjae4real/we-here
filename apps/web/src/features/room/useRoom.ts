@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type ApiRoom, call, type Snapshot } from "@/lib/api";
-import { dropToken, getToken, saveToken, takeFragment } from "@/lib/session";
+import {
+  clearTokenFromUrl,
+  dropToken,
+  getToken,
+  isRoomId,
+  readFragment,
+  saveToken,
+} from "@/lib/session";
 import { type Room, toView } from "./model";
 
 export type RoomState =
@@ -12,6 +19,22 @@ export type RoomState =
 
 const POLL_MS = 10_000;
 const MAX_BACKOFF_MS = 60_000;
+/** Thumbnail URLs are signed for at most 24h; refetch well before a left-open tab breaks them. */
+const SNAPSHOT_MAX_AGE_MS = 6 * 60 * 60_000;
+/** The API fills missing place names on the next snapshot request; ask a few times, not forever. */
+const LABEL_RETRIES = 3;
+
+/** A name the screens show is still missing (the geocoder ran out of time on the last request). */
+const missingLabel = (s: Snapshot) =>
+  s.encounters.some((e) => !e.placeLabel) ||
+  s.heatmap.top.some((t) => !t.placeLabel) ||
+  [s.stats.oldest, s.stats.newest].some((b) => b && !b.placeLabel);
+
+/** The room JSON minus what changes without meaning anything: with no chat this hour, the API stamps `resetAt` with now. */
+const roomKey = (room: ApiRoom) =>
+  JSON.stringify(
+    room.chat.used ? room : { ...room, chat: { ...room.chat, resetAt: "" } },
+  );
 
 /**
  * Loads the room and its snapshot, then polls `GET /rooms/{id}` 10s after each response ends
@@ -25,13 +48,40 @@ export function useRoom(roomId: string) {
   });
   const [token, setToken] = useState<string | null>(null);
   const kick = useRef<() => void>(() => {});
+  // An invite link opened with a dead token: after the 401, go join with it.
+  const invite = useRef<string | undefined>(undefined);
 
   // Fragment and storage only exist in the browser, so read them after mount.
   useEffect(() => {
-    const { t, i } = takeFragment();
-    if (t) saveToken(roomId, t);
+    if (!isRoomId(roomId)) {
+      setState({ kind: "gone" });
+      return;
+    }
+    const { t, i } = readFragment();
+    invite.current = i;
     const stored = getToken(roomId);
-    if (stored) setToken(stored);
+    // A personal link may only replace a saved token once the API accepts it, so an old or
+    // planted `#t=` link can't wipe a seat that works (E25).
+    if (t && stored && t !== stored) {
+      let live = true;
+      call(`/rooms/${roomId}`, { token: t })
+        .then(
+          () => saveToken(roomId, t),
+          () => {},
+        )
+        .finally(() => {
+          if (!live) return;
+          clearTokenFromUrl();
+          setToken(getToken(roomId));
+        });
+      return () => {
+        live = false;
+      };
+    }
+    if (t) saveToken(roomId, t);
+    clearTokenFromUrl();
+    const now = getToken(roomId);
+    if (now) setToken(now);
     else setState({ kind: "no-access", invite: i });
   }, [roomId]);
 
@@ -44,6 +94,9 @@ export function useRoom(roomId: string) {
     let again = false;
     let delay = POLL_MS;
     let snap: Snapshot | null = null;
+    let snapAt = 0;
+    let snapKey = "";
+    let labelTries = 0;
     let seen = "";
 
     async function tick() {
@@ -60,18 +113,27 @@ export function useRoom(roomId: string) {
           token: token as string,
           signal: ctrl.signal,
         });
-        if (!snap || room.revision > snap.revision)
+        const changed = !snap || room.revision > snap.revision;
+        if (changed) labelTries = 0;
+        if (
+          changed ||
+          Date.now() - snapAt > SNAPSHOT_MAX_AGE_MS ||
+          (snap && missingLabel(snap) && labelTries++ < LABEL_RETRIES)
+        ) {
           snap = await call<Snapshot>(`/rooms/${roomId}/snapshot`, {
             token: token as string,
             signal: ctrl.signal,
           });
-        // Rebuild only on change: a fresh object every 10s would re-frame the map.
-        const now = JSON.stringify(room) + snap.revision;
+          snapAt = Date.now();
+          snapKey = JSON.stringify(snap);
+        }
+        // Rebuild only on change: a fresh view every 10s re-renders the whole room.
+        const now = roomKey(room) + snapKey;
         if (now !== seen) {
           seen = now;
           setState({
             kind: "ready",
-            room: toView(room, snap),
+            room: toView(room, snap as Snapshot),
             token: token as string,
           });
         }
@@ -80,7 +142,11 @@ export function useRoom(roomId: string) {
         if (ctrl.signal.aborted) return;
         if (e instanceof ApiError && e.status === 401) {
           dropToken(roomId, token as string);
-          setState({ kind: "no-access", removed: true });
+          setState({
+            kind: "no-access",
+            removed: true,
+            invite: invite.current,
+          });
           return;
         }
         if (e instanceof ApiError && e.status === 404) {

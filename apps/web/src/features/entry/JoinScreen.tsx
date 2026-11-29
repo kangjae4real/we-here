@@ -4,20 +4,20 @@ import { motion } from "motion/react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { other, type Who } from "@/features/room/model";
-import { RoomLoading } from "@/features/room/RoomScreen";
+import { RoomLoading } from "@/features/room/RoomLoading";
 import { Button, TextField } from "@/features/ui/controls";
 import { josa } from "@/features/ui/josa";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
 import { rise } from "@/features/ui/motion";
 import { ApiError, call, type Schemas } from "@/lib/api";
-import { getToken, saveToken } from "@/lib/session";
+import { getToken, isRoomId, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { type GoneKind, GoneScreen } from "./GoneScreen";
 import { Onboard } from "./Onboard";
 
 type Preview = Schemas["InvitePreview"];
 type State =
-  | { kind: "loading" }
+  | { kind: "loading"; failing?: boolean }
   | { kind: "ready"; preview: Preview; secret: string }
   | { kind: "gone"; why: GoneKind };
 
@@ -35,11 +35,19 @@ export function JoinScreen() {
   const { roomId } = useParams<{ roomId: string }>();
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
+  // Bumped to try the preview again after a network error, 5xx or 429.
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` reruns the preview after a transient failure
   useEffect(() => {
-    // Already in this room on this device: skip joining, so nobody takes the partner's seat by mistake.
+    if (!isRoomId(roomId)) {
+      setState({ kind: "gone", why: "expired" });
+      return;
+    }
+    // Already in this room on this device: skip joining, so nobody takes the partner's seat by
+    // mistake. The invite goes along: if that token turns out dead, the room sends us back here.
     if (getToken(roomId)) {
-      router.replace(`/r/${roomId}`);
+      router.replace(`/r/${roomId}${location.hash}`);
       return;
     }
     const secret = new URLSearchParams(location.hash.slice(1)).get("i");
@@ -48,6 +56,7 @@ export function JoinScreen() {
       return;
     }
     const ctrl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     call<Preview>(`/rooms/${roomId}/invite`, {
       headers: { "X-Invite-Secret": secret },
       signal: ctrl.signal,
@@ -61,13 +70,24 @@ export function JoinScreen() {
       )
       .catch((e) => {
         if (ctrl.signal.aborted) return;
-        setState({ kind: "gone", why: goneOf(e) ?? "invite-invalid" });
+        const why = goneOf(e);
+        if (why) return setState({ kind: "gone", why });
+        // The link may be fine: the API is unreachable, failing or rate-limiting. Try again.
+        setState({ kind: "loading", failing: true });
+        const limited = e instanceof ApiError && e.status === 429;
+        timer = setTimeout(
+          () => setAttempt((n) => n + 1),
+          limited ? 30_000 : 5_000,
+        );
       });
-    return () => ctrl.abort();
-  }, [roomId, router]);
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [roomId, router, attempt]);
 
   if (state.kind === "gone") return <GoneScreen kind={state.why} />;
-  if (state.kind === "loading") return <RoomLoading />;
+  if (state.kind === "loading") return <RoomLoading failing={state.failing} />;
   return (
     <JoinForm
       roomId={roomId}

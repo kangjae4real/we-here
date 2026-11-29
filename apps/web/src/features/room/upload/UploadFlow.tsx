@@ -20,10 +20,11 @@ import { useIsDesktop } from "@/features/ui/useIsDesktop";
 import { ApiError, call, type Schemas } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Session } from "../contract";
-import type { Room, UploadResult } from "../model";
+import type { Room, UploadResult, Who } from "../model";
 import { BigNumber, FloatingToast, type Notice } from "../shell/chrome";
 import {
   batches,
+  canHash,
   form,
   makeThumb,
   type Photo,
@@ -33,7 +34,7 @@ import {
 
 type Step = "pick" | "reading" | "result";
 /** How a run ended: counts for 06c/06d, or why it stopped (`retry`: network/5xx, worth another go). */
-type End = UploadResult | "retry" | "failed";
+type End = UploadResult | "retry" | "failed" | "insecure";
 
 /** 06a pick → 06b reading → 06c/06d result; on failure (S3) back to pick with a retry toast. */
 export function UploadFlow({
@@ -81,7 +82,11 @@ export function UploadFlow({
             </Toast>
           )}
           {step === "pick" && (
-            <Pick who={room[room.me]?.nickname ?? ""} onPick={read} />
+            <Pick
+              who={room[room.me]?.nickname ?? ""}
+              slot={room.me}
+              onPick={read}
+            />
           )}
           {step === "reading" && (
             <Reading
@@ -102,7 +107,9 @@ export function UploadFlow({
                         action: "다시 시도",
                         onAction: () => read(files),
                       }
-                    : { text: "사진을 못 올렸어" },
+                    : end === "insecure"
+                      ? { text: "사진은 https 주소에서만 올릴 수 있어" }
+                      : { text: "사진을 못 올렸어" },
                 );
               }}
             />
@@ -125,15 +132,17 @@ export function UploadFlow({
 
 function Pick({
   who,
+  slot,
   onPick,
 }: {
   who: string;
+  slot: Who;
   onPick: (files: File[]) => void;
 }) {
   return (
     <>
       <p className="mb-3 flex items-center gap-1.5 text-[14px] font-semibold text-sub">
-        <Name who="a">{who}</Name>
+        <Name who={slot}>{who}</Name>
         {josa(who, "으로", "로")} 올리는 중
       </p>
       <motion.label
@@ -261,6 +270,8 @@ function Reading({
   useEffect(() => {
     let live = true;
     (async () => {
+      // dedupeKey needs crypto.subtle; resending can't fix its absence.
+      if (!canHash()) return end("insecure");
       try {
         const all = await readAll(files, () =>
           setP((p) => ({ ...p, read: p.read + 1 })),

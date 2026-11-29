@@ -21,8 +21,8 @@ export type ActiveMoment = { index: number; phase: MomentPhase };
 
 /** Everything the map draws. RoomScreen derives it from tab / replay / heat state. */
 export type MapScene = {
-  /** Photo dots: everyone, only A (B not joined yet), or none (empty room). */
-  dots: "all" | "a" | "none";
+  /** Photo dots: everyone's, or none (empty room). */
+  dots: "all" | "none";
   /** Green "만난 뒤 우리 기록" heat blobs (히트맵 tab). Dots dim under it. */
   heat: boolean;
   /** Blinking dashed B diamond: the partner hasn't joined (S2). */

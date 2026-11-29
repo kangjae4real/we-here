@@ -41,9 +41,11 @@ export function Overlay({
 }) {
   const loop = useLoop();
   const moment = scene.moment && room.moments[scene.moment.index];
-  const dots: Dot[] = room.points
-    .filter((p) => scene.dots === "all" || p.who === "a")
-    .map((p) => ({ ...rel(p), id: p.id, who: p.who }));
+  const dots: Dot[] = room.points.map((p) => ({
+    ...rel(p),
+    id: p.id,
+    who: p.who,
+  }));
 
   return (
     <svg
