@@ -32,6 +32,10 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      # web is no longer built into an image, so the docker job stopped covering it.
+      - run: pnpm --filter web build
+        env:
+          API_URL: https://api.invalid # the build bakes in the rewrite target but never calls it
       - run: pnpm --filter api test
       - run: pnpm --filter api test:e2e
 
@@ -39,4 +43,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose -f compose.prod.yaml build
+      - run: docker compose build
