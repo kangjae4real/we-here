@@ -35,12 +35,11 @@ export function readFragment(): { t?: string; i?: string } {
 }
 
 /**
- * Removes a `#t=` token from the address bar once it's handled, so copying the URL never
- * leaks it. `#i=` stays: the invite is handed on to the join page. Not done while reading,
- * because React's dev mode runs effects twice and the second run must still see it.
+ * Clears `#t=` / `#i=` from the address bar once the room has handled them, so copying the
+ * URL never leaks a token. Not done while reading: a dev-mode second effect run reads again.
  */
-export function clearTokenFromUrl() {
-  if (new URLSearchParams(location.hash.slice(1)).has("t"))
+export function clearFragment() {
+  if (location.hash)
     history.replaceState(
       history.state,
       "",

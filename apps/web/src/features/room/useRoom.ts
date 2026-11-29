@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type ApiRoom, call, type Snapshot } from "@/lib/api";
 import {
-  clearTokenFromUrl,
+  clearFragment,
   dropToken,
   getToken,
   isRoomId,
@@ -57,7 +57,9 @@ export function useRoom(roomId: string) {
       setState({ kind: "gone" });
       return;
     }
-    const { t, i } = readFragment();
+    const { t, i: fromUrl } = readFragment();
+    // Kept in a ref: the fragment is cleared below, and dev mode runs this effect twice.
+    const i = fromUrl ?? invite.current;
     invite.current = i;
     const stored = getToken(roomId);
     // A personal link may only replace a saved token once the API accepts it, so an old or
@@ -79,7 +81,7 @@ export function useRoom(roomId: string) {
         )
         .finally(() => {
           if (!live) return;
-          if (!unsure) clearTokenFromUrl();
+          if (!unsure) clearFragment();
           setToken(getToken(roomId));
         });
       return () => {
@@ -87,7 +89,8 @@ export function useRoom(roomId: string) {
       };
     }
     if (t) saveToken(roomId, t);
-    clearTokenFromUrl();
+    // The invite (if any) travels on in state; a member doesn't need it in the URL.
+    clearFragment();
     const now = getToken(roomId);
     if (now) setToken(now);
     else setState({ kind: "no-access", invite: i });
