@@ -26,12 +26,13 @@ export function dropToken(roomId: string, failed: string) {
 }
 
 /**
- * Reads `#t=` (my personal link) and `#i=` (invite link) and clears the fragment,
- * so copying the address bar never leaks the token.
+ * Reads `#t=` (my personal link) and `#i=` (invite link). A token is cleared from the
+ * address bar so copying it never leaks; `#i=` stays, because the invite is handed on to
+ * the join page (and a dev-mode second effect run must still see it).
  */
 export function takeFragment(): { t?: string; i?: string } {
   const params = new URLSearchParams(location.hash.slice(1));
-  if (location.hash)
+  if (params.has("t"))
     history.replaceState(
       history.state,
       "",
