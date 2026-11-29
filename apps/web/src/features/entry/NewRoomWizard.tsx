@@ -59,7 +59,11 @@ const STEP_PARAM = ["", "1", "2", "invite"];
 const href = (step: number) =>
   step ? `/new?step=${STEP_PARAM[step]}` : "/new";
 
-type Created = { room: Schemas["CreateRoomResponse"]; nick: string };
+// The token itself stays in localStorage only.
+type Created = {
+  room: Pick<Schemas["CreateRoomResponse"], "roomId" | "inviteSecret">;
+  nick: string;
+};
 
 /**
  * The room made in this tab, kept in sessionStorage: phones often reload the tab while
@@ -150,7 +154,13 @@ export function NewRoomWizard() {
                     },
                   );
                   saveToken(room.roomId, room.token);
-                  const made = { room, nick: values[1].trim() };
+                  const made = {
+                    room: {
+                      roomId: room.roomId,
+                      inviteSecret: room.inviteSecret,
+                    },
+                    nick: values[1].trim(),
+                  };
                   try {
                     sessionStorage.setItem(CREATED_KEY, JSON.stringify(made));
                   } catch {}
