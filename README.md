@@ -82,12 +82,13 @@ docker compose down              # 컨테이너 삭제. DB 볼륨은 남고, -v�
 - **api 설정:** 호스트에서 띄울 때와 같은 파일을 씁니다. `apps/api/.env.example`을 기본값으로 읽고, `apps/api/.env`가 있으면 그 값이 이깁니다. `DATABASE_URL`(컨테이너 안의 `db`)과 `PORT`(4000)만 compose가 고정합니다. `.env`를 바꾸면 `docker compose up -d api`로 컨테이너를 다시 만듭니다.
 - **api 코드를 고치면서 개발할 때:** 컨테이너 api는 소스를 바꿔도 다시 빌드하지 않습니다. `docker compose stop api`로 멈추고 호스트에서 `pnpm --filter api dev`(watch 모드)로 띄웁니다. 같은 포트(4000)라 web 설정은 그대로입니다. 자세한 순서는 [`apps/api/README.md`](apps/api/README.md#실행)에 있습니다.
 - **DB만 필요할 때:** `docker compose up -d db`. api e2e 테스트도 이 DB를 씁니다.
-- **서버에 올릴 때:** 같은 `compose.yaml`을 씁니다. `apps/api/.env`에 `NODE_ENV=production`, `API_DOCS=off`, 새로 만든 `THUMB_SIGNING_SECRET`(32자 이상), 실제 `GEOCODER`·`LLM_*` 값을 넣고 `docker compose up -d --build`를 실행합니다. 프로젝트 이름이 예전 `compose.prod.yaml`과 같은 `we-here`라서 기존 DB 볼륨을 그대로 씁니다.
+- **서버에 올릴 때:** 같은 `compose.yaml`을 씁니다. `apps/api/.env`에 `NODE_ENV=production`, `API_DOCS=off`, 새로 만든 `THUMB_SIGNING_SECRET`(32자 이상), 실제 `GEOCODER`·`LLM_*` 값을 넣고 `docker compose up -d --build --remove-orphans`를 실행합니다. 프로젝트 이름이 예전 `compose.prod.yaml`과 같은 `we-here`라서 기존 DB 볼륨을 그대로 쓰고, `--remove-orphans`가 예전 web 컨테이너를 지웁니다.
+  - **예전 `compose.prod.yaml`에서 옮길 때 주의:** 새 `compose.yaml`은 셸 환경 변수와 루트 `.env`를 읽지 않습니다. 예전처럼 `THUMB_SIGNING_SECRET=... docker compose ...`로 넘기던 값을 `apps/api/.env`로 옮기지 않으면, api가 오류 없이 저장소에 있는 개발용 서명 키와 가짜 AI·장소 이름으로 뜨고 Swagger도 열립니다.
 - **web 배포:** `API_URL`에 배포한 api 주소를 넣고 `pnpm --filter web build` → `pnpm --filter web start`. `API_URL`과 `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID`는 빌드할 때 결과물에 들어가므로, 값을 바꾸면 다시 빌드합니다.
 
 처음 빌드할 때는 의존성을 모두 내려받느라 몇 분 걸립니다. 이후에는 BuildKit 캐시를 재사용해서 `pnpm-lock.yaml`이 바뀌지 않으면 의존성 내려받기를 건너뜁니다.
 
-> 예전 `compose.dev.yaml`(프로젝트 이름 `we-here-dev`)로 쌓은 로컬 DB는 새 구성으로 옮겨지지 않습니다. 필요 없으면 `docker volume ls | grep we-here-dev`로 확인하고 `docker volume rm`으로 지웁니다.
+> 예전 `compose.dev.yaml`(프로젝트 이름 `we-here-dev`)로 띄운 컨테이너가 남아 있으면 포트 3000·4000·5432를 잡고 있어서 `docker compose up`이 `port is already allocated`로 실패합니다. 파일이 없어졌으니 `docker compose -p we-here-dev down`으로 내립니다. 그때 쌓은 로컬 DB는 새 구성으로 옮겨지지 않으니, 필요 없으면 `docker compose -p we-here-dev down -v`로 볼륨까지 지웁니다.
 
 ## 디렉토리 구조
 
