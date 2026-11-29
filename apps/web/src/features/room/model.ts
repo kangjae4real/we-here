@@ -25,12 +25,22 @@ export type Moment = {
 export type TopPlace = LatLng & { rank: number; name: string; days: number };
 export type HeatCell = LatLng & { level: 1 | 2 | 3; radiusM: number };
 export type ChatMessage = {
+  /** Stable render key (the first id it showed under). */
   id: string;
   role: "user" | "ai";
+  /** Who asked (questions): my slot or the partner's. */
+  who?: Who;
+  /** Answer text without its `[E-…]` / `[P-…]` citations. */
   text: string;
   /** A room.moments id (`E-…`, as the chat API's evidenceIds): renders the "이 순간 리플레이에서 보기" chip. */
   evidence?: string;
+  /** Still being written: typing dots until text arrives. */
+  streaming?: boolean;
+  /** Why the answer stopped short ("답변이 길어서 잘렸어"); a warning when `error`. */
+  note?: string;
   error?: boolean;
+  /** `error` on my own question: show 다시 시도. */
+  retry?: boolean;
 };
 /** 06c/06d counts. `ok` = saved + already there; `unreadable` = files exifr couldn't read + photos the API rejected. */
 export type UploadResult = {

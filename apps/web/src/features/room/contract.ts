@@ -23,7 +23,7 @@ export type ActiveMoment = { index: number; phase: MomentPhase };
 export type MapScene = {
   /** Photo dots: everyone, only A (B not joined yet), or none (empty room). */
   dots: "all" | "a" | "none";
-  /** Green "함께 간 곳" heat blobs (히트맵 tab). Dots dim under it. */
+  /** Green "만난 뒤 우리 기록" heat blobs (히트맵 tab). Dots dim under it. */
   heat: boolean;
   /** Blinking dashed B diamond: the partner hasn't joined (S2). */
   ghostB: boolean;
@@ -63,11 +63,19 @@ export type Replay = {
 /** Chat state, owned by `useChat` (chat/useChat.ts) so it survives tab switches. */
 export type Chat = {
   messages: import("./model").ChatMessage[];
+  /** An answer is being written (mine or the partner's): a new question would be refused. */
   typing: boolean;
   ask: (question: string) => void;
-  retry: () => void;
-  usedToday: number;
-  limited: boolean;
+  /** Asks again the question that failed answer `id` replied to. */
+  retry: (id: string) => void;
+  /** This room's hourly quota. */
+  quota: import("@/lib/api").Schemas["ChatQuota"];
+  /** Out of questions: "hour" until `quota.resetAt`, "day" when the service-wide daily cap is hit. */
+  limited: "hour" | "day" | null;
+  /** AI consent (D13): "me" until I turn it on, "partner" while waiting on them (or nobody joined yet). */
+  consent: "me" | "partner" | null;
+  /** Turns my AI consent on; false when that failed. */
+  allowAi: () => Promise<boolean>;
 };
 
 /** What a panel needs to call the API for this room: the participant token, and a poll right now. */
