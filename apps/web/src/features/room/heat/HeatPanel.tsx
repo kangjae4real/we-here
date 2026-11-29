@@ -30,15 +30,15 @@ export function HeatPanel({
       <div className="pt-6">
         <EmptyBlock
           icon={<MapPinIcon size={24} strokeWidth={2} />}
-          title="아직 함께 간 곳이 없어"
-          desc="둘 다 같은 날 사진을 남긴 곳이 생기면 여기 보여줄게"
+          title="아직 만난 뒤 기록이 없어"
+          desc="만난 날 이후 사진이 생기면 여기 보여줄게"
         />
       </div>
     );
 
   return (
     <div>
-      <p className="text-[18px] font-bold">우리가 제일 많이 간 곳</p>
+      <p className="text-[18px] font-bold">만난 뒤 우리 기록</p>
       <motion.ul
         initial="hidden"
         animate="show"
@@ -100,7 +100,7 @@ export function HeatPanel({
         <span className="text-[13px] font-medium text-sub">자주</span>
       </div>
       <p className="mt-3 text-[13px] font-medium text-sub">
-        둘 다 같은 날 사진을 남긴 곳만 세었어
+        만난 날부터 둘 중 누구라도 사진을 남긴 날을 셌어
       </p>
     </div>
   );

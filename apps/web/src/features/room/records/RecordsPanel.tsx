@@ -68,7 +68,7 @@ export function RecordsPanel({
       />
       <Row
         icon={<MapPinIcon size={20} strokeWidth={2} />}
-        label="함께 간 장소"
+        label="만난 뒤 다녀간 곳"
         value={`${room.records.placesTogether}곳`}
       />
       <Button

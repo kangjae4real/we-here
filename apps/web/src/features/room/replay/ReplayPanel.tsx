@@ -60,7 +60,7 @@ export function ReplayPanel({
               ① 같은 곳, 다른 때 보기
             </Button>
             <Button kind="secondary" onClick={onTogether}>
-              ③ 함께한 기억 보기
+              ③ 만난 뒤 우리 기록 보기
             </Button>
           </EmptyBlock>
         </div>
@@ -119,7 +119,7 @@ function ChapterList({
     },
     {
       n: 3 as const,
-      title: "함께한 기억",
+      title: "만난 뒤 우리 기록",
       value: `${room.firstMet}부터`,
       tone: "mint" as const,
       go: onTogether,
