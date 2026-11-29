@@ -36,6 +36,7 @@ jobs:
       - run: pnpm --filter web build
         env:
           API_URL: https://api.invalid # the build bakes in the rewrite target but never calls it
+      - run: pnpm --filter web test
       - run: pnpm --filter api test
       - run: pnpm --filter api test:e2e
 

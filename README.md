@@ -184,6 +184,7 @@ pnpm --filter api test
 | `dev` | `next dev` (포트 3000) |
 | `build` / `start` | 프로덕션 빌드 / 실행 |
 | `lint` | `biome check` |
+| `test` | `node --test`로 `src/**/*.test.mjs` 실행 (채팅 스트림 파서, 업로드 배치·해시 같은 순수 로직) |
 | `format` | `biome format --write` |
 | `storybook` | `storybook dev -p 6006` |
 | `build-storybook` | 정적 Storybook을 `storybook-static/`에 빌드 |
@@ -246,7 +247,7 @@ shadcn CLI는 세미콜론 없이 코드를 생성하기 때문에 Biome 포맷�
 
 ## 브랜치와 커밋
 
-- PR과 `develop`/`main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 `.node-version`의 Node에서 `pnpm lint`, web 빌드, api 단위·e2e 테스트, `docker compose build`(api 이미지)를 실행합니다.
+- PR과 `develop`/`main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 `.node-version`의 Node에서 `pnpm lint`, web 빌드·테스트, api 단위·e2e 테스트, `docker compose build`(api 이미지)를 실행합니다.
 - 작업 브랜치는 `develop`에서 만들고, PR도 `develop`으로 올립니다.
 - 커밋 메시지는 `chore: ...`, `docs: ...` 같은 Conventional Commits 형식을 따릅니다.
 
