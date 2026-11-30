@@ -1037,11 +1037,11 @@ export class HttpClient<SecurityDataType = unknown> {
 }
 
 /**
- * @title 우리, 여기 API
+ * @title we-here API
  * @version 0.1.0-draft
  * @baseUrl http://localhost:4000
  *
- * 우리, 여기 NestJS(`apps/api`) API 계약이다. 이 문서는 코드(컨트롤러 데코레이터, `src/contract/components.ts`, `src/contract/document.ts`)에서 생성된다. 서버를 띄우면 `/docs`에서 Swagger UI로 볼 수 있다.
+ * we-here NestJS(`apps/api`) API 계약이다. 이 문서는 코드(컨트롤러 데코레이터, `src/contract/components.ts`, `src/contract/document.ts`)에서 생성된다. 서버를 띄우면 `/docs`에서 Swagger UI로 볼 수 있다.
  *
  * **근거 자료**
  * - Figma Make 프로토타입 "두 사람의 스친 순간 찾기" (화면 01~10, 상태 S1~S8)
