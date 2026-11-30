@@ -9,6 +9,8 @@ const API_ROOT = new URL('../', import.meta.url);
 export const OUTPUTS = {
   types: fileURLToPath(new URL('src/contract/types.gen.ts', API_ROOT)),
   openapi: fileURLToPath(new URL('src/contract/openapi.gen.ts', API_ROOT)),
+  // Outside apps/: the web app generates its API client from this file, never from api source.
+  document: fileURLToPath(new URL('../../contract/openapi.json', API_ROOT)),
 };
 
 const NOTICE =
@@ -18,12 +20,13 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 export async function generate(
   document: object,
-): Promise<{ types: string; openapi: string }> {
+): Promise<{ types: string; openapi: string; document: string }> {
   const doc = structuredClone(document) as JsonObject;
   const types = `// ${NOTICE}\n` + astToString(await openapiTS(doc as never));
   return {
     types: await pretty(types, OUTPUTS.types),
     openapi: await pretty(emitOpenapi(doc), OUTPUTS.openapi),
+    document: await pretty(JSON.stringify(doc), OUTPUTS.document),
   };
 }
 
