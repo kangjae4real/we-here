@@ -8,7 +8,7 @@ import { EmptyBlock } from "@/features/ui/feedback";
 import { press } from "@/features/ui/motion";
 import { cn } from "@/lib/utils";
 import type { Replay } from "../contract";
-import type { Room } from "../mock";
+import type { Room } from "../model";
 import { TimeSlider } from "./TimeSlider";
 import { timeline } from "./useReplay";
 
@@ -60,7 +60,7 @@ export function ReplayPanel({
               ① 같은 곳, 다른 때 보기
             </Button>
             <Button kind="secondary" onClick={onTogether}>
-              ③ 함께한 기억 보기
+              ③ 만난 뒤 우리 기록 보기
             </Button>
           </EmptyBlock>
         </div>
@@ -119,7 +119,7 @@ function ChapterList({
     },
     {
       n: 3 as const,
-      title: "함께한 기억",
+      title: "만난 뒤 우리 기록",
       value: `${room.firstMet}부터`,
       tone: "mint" as const,
       go: onTogether,
@@ -179,6 +179,7 @@ function MomentList({ room, replay }: Props) {
                 alt=""
                 width={44}
                 height={44}
+                unoptimized
                 className="absolute top-0 left-0 size-11 -rotate-6 rounded-[8px] border-2 border-white object-cover shadow-soft"
               />
               <Image
@@ -186,6 +187,7 @@ function MomentList({ room, replay }: Props) {
                 alt=""
                 width={44}
                 height={44}
+                unoptimized
                 className="absolute top-1 right-0 size-11 rotate-6 rounded-[8px] border-2 border-white object-cover shadow-soft"
               />
             </span>

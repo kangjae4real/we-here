@@ -1,5 +1,5 @@
 import type { MapInset, MapScene } from "../contract";
-import type { LatLng, Room, Who } from "../mock";
+import type { LatLng, Room, Who } from "../model";
 
 /** World units: Web Mercator pixels at zoom 16 (256px tiles), same as Naver's point × 2^16. */
 export type XY = { x: number; y: number };
@@ -104,9 +104,7 @@ export function frame(
       Math.min(fw, fh) /
       ((mobile ? 2000 : 2750) * unitsPerMeter(scene.focus.lat));
   } else {
-    const pts = room.points
-      .filter((p) => scene.dots === "all" || p.who === "a")
-      .map(toWorld);
+    const pts = room.points.map(toWorld);
     if (scene.dots === "none" || pts.length === 0) {
       c = ORIGIN;
       k = 2 ** (mobile ? -4.6 : -3.4);

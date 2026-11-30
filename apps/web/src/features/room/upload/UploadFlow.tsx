@@ -3,12 +3,13 @@
 import {
   CircleCheckIcon,
   ClockAlertIcon,
+  ImageOffIcon,
   ImagePlusIcon,
   MapPinOffIcon,
   SmartphoneIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { AnimatePresence, animate, motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button } from "@/features/ui/controls";
 import { Toast } from "@/features/ui/feedback";
@@ -16,21 +17,38 @@ import { josa } from "@/features/ui/josa";
 import { Name } from "@/features/ui/marks";
 import { easeOut, pop, press, rise } from "@/features/ui/motion";
 import { useIsDesktop } from "@/features/ui/useIsDesktop";
-import type { Room, UploadResult } from "../mock";
+import { ApiError, api, auth } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import type { Session } from "../contract";
+import type { Room, UploadResult, Who } from "../model";
 import { BigNumber, FloatingToast, type Notice } from "../shell/chrome";
+import {
+  batches,
+  canHash,
+  makeThumb,
+  type Photo,
+  parts,
+  readMeta,
+  type Skip,
+} from "./photos";
 
 type Step = "pick" | "reading" | "result";
+/** How a run ended: counts for 06c/06d, or why it stopped (`retry`: network/5xx, worth another go). */
+type End = UploadResult | "retry" | "failed" | "insecure";
 
 /** 06a pick → 06b reading → 06c/06d result; on failure (S3) back to pick with a retry toast. */
 export function UploadFlow({
   room,
+  session,
   onDone,
 }: {
   room: Room;
+  session: Session;
   onDone: () => void;
 }) {
   const [step, setStep] = useState<Step>("pick");
   const [files, setFiles] = useState<File[]>([]);
+  const [result, setResult] = useState<UploadResult | null>(null);
   const [failed, setFailed] = useState<Notice | null>(null);
   const desktop = useIsDesktop();
 
@@ -63,25 +81,42 @@ export function UploadFlow({
               {failed.text}
             </Toast>
           )}
-          {step === "pick" && <Pick who={room.a.nickname} onPick={read} />}
+          {step === "pick" && (
+            <Pick
+              who={room[room.me]?.nickname ?? ""}
+              slot={room.me}
+              onPick={read}
+            />
+          )}
           {step === "reading" && (
             <Reading
               files={files}
-              fails={!!room.upload.fails}
-              onEnd={(ok) => {
-                setStep(ok ? "result" : "pick");
-                if (!ok)
-                  setFailed({
-                    text: "사진을 못 올렸어. 다시 해볼까?",
-                    action: "다시 시도",
-                    onAction: () => read(files),
-                  });
+              roomId={room.id}
+              session={session}
+              onEnd={(end) => {
+                if (typeof end === "object") {
+                  setResult(end);
+                  setStep("result");
+                  return;
+                }
+                setStep("pick");
+                setFailed(
+                  end === "retry"
+                    ? {
+                        text: "사진을 못 올렸어. 다시 해볼까?",
+                        action: "다시 시도",
+                        onAction: () => read(files),
+                      }
+                    : end === "insecure"
+                      ? { text: "사진은 https 주소에서만 올릴 수 있어" }
+                      : { text: "사진을 못 올렸어" },
+                );
               }}
             />
           )}
-          {step === "result" && (
+          {step === "result" && result && (
             <Result
-              upload={room.upload}
+              upload={result}
               onHowTo={() => setStep("pick")}
               onDone={onDone}
             />
@@ -97,15 +132,17 @@ export function UploadFlow({
 
 function Pick({
   who,
+  slot,
   onPick,
 }: {
   who: string;
+  slot: Who;
   onPick: (files: File[]) => void;
 }) {
   return (
     <>
       <p className="mb-3 flex items-center gap-1.5 text-[14px] font-semibold text-sub">
-        <Name who="a">{who}</Name>
+        <Name who={slot}>{who}</Name>
         {josa(who, "으로", "로")} 올리는 중
       </p>
       <motion.label
@@ -162,19 +199,61 @@ function Pick({
 }
 
 const THUMBS = 8;
+/** At most this many files decode at once: a full-size bitmap can take tens of MB. */
+const DECODING = 4;
+
+/** Reads per picked set, so 다시 시도 re-sends without decoding every photo again. */
+const reads = new WeakMap<File[], Promise<(Photo | Skip)[]>>();
+
+function readAll(files: File[], onRead: () => void) {
+  let job = reads.get(files);
+  if (job) return job;
+  const out: (Photo | Skip)[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < files.length) {
+      const i = next++;
+      const read = await readMeta(files[i]);
+      out[i] =
+        typeof read === "string"
+          ? read
+          : {
+              meta: read.meta,
+              thumb: await makeThumb(files[i], read.orientation),
+            };
+      onRead();
+    }
+  };
+  job = Promise.all(Array.from({ length: DECODING }, worker)).then(() => out);
+  job.catch(() => reads.delete(files));
+  reads.set(files, job);
+  return job;
+}
 
 function Reading({
   files,
-  fails,
+  roomId,
+  session,
   onEnd,
 }: {
   files: File[];
-  fails: boolean;
-  onEnd: (ok: boolean) => void;
+  roomId: string;
+  session: Session;
+  onEnd: (end: End) => void;
 }) {
-  const [t, setT] = useState(0);
+  // `toSend` is null while reading; then the number of photos going up.
+  const [p, setP] = useState({
+    read: 0,
+    sent: 0,
+    toSend: null as number | null,
+  });
   const [urls, setUrls] = useState<string[]>([]);
   const end = useEffectEvent(onEnd);
+  // Effect Events, so a new `session` object from a parent render doesn't restart the upload.
+  const send = useEffectEvent((batch: Photo[]) =>
+    api.photos.uploadPhotos(roomId, parts(batch), auth(session.token)),
+  );
+  const refresh = useEffectEvent(() => session.refresh());
 
   useEffect(() => {
     const made = files.slice(0, THUMBS).map((f) => URL.createObjectURL(f));
@@ -185,41 +264,75 @@ function Reading({
   }, [files]);
 
   useEffect(() => {
-    // shortcut: EXIF isn't parsed yet; progress is simulated and counts come from room.upload. Replace with real upload progress when the API lands.
-    let timer = 0;
-    const anim = animate(0, fails ? 0.42 : 1, {
-      duration: fails ? 1.2 : 2.6,
-      ease: fails ? "easeOut" : "easeInOut",
-      onUpdate: setT,
-      onComplete: () => {
-        timer = window.setTimeout(() => end(!fails), fails ? 300 : 400);
-      },
-    });
+    let live = true;
+    (async () => {
+      // dedupeKey needs crypto.subtle; resending can't fix its absence.
+      if (!canHash()) return end("insecure");
+      try {
+        const all = await readAll(files, () =>
+          setP((p) => ({ ...p, read: p.read + 1 })),
+        );
+        const photos = all.filter((r): r is Photo => typeof r === "object");
+        const count = (skip: Skip) => all.filter((r) => r === skip).length;
+        setP({ read: files.length, sent: 0, toSend: photos.length });
+        let ok = 0;
+        let errors = 0;
+        for (const batch of batches(photos)) {
+          if (!live) return;
+          const {
+            data: { results },
+          } = await send(batch);
+          // The room poll refetches the snapshot when revision rose, so the new dots show up.
+          refresh();
+          for (const r of results) r.status === "error" ? errors++ : ok++;
+          setP((p) => ({ ...p, sent: p.sent + batch.length }));
+        }
+        if (live)
+          end({
+            ok,
+            noLocation: count("noLocation"),
+            noTime: count("noTime"),
+            unreadable: count("unreadable") + errors,
+          });
+      } catch (e) {
+        if (!live) return;
+        // 4xx won't change on a resend; 401/404 are the room poll's to show, so poll now.
+        const permanent =
+          e instanceof ApiError && e.status >= 400 && e.status < 500;
+        if (permanent) refresh();
+        end(permanent ? "failed" : "retry");
+      }
+    })();
     return () => {
-      anim.stop();
-      clearTimeout(timer);
+      live = false;
     };
-  }, [fails]);
+  }, [files]);
 
   const total = files.length;
+  const sending = p.toSend !== null;
+  // Reading and sending each fill half the bar; fewer photos to send only moves it forward.
+  const t = (p.read + p.sent) / (total + (p.toSend ?? total));
   const pct = Math.round(t * 100);
+  const label = sending ? "올리는 중" : "읽는 중";
   return (
     <>
-      <p className="tnum text-[14px] font-semibold text-sub">{total}장 중</p>
+      <p className="tnum text-[14px] font-semibold text-sub">
+        {sending ? p.toSend : total}장 중
+      </p>
       <p className="tnum mt-1 text-[40px] leading-none font-extrabold tracking-[-0.03em]">
-        {Math.round(t * total)}장
-        <span className="ml-1.5 text-[18px] font-bold text-sub">읽는 중</span>
+        {sending ? p.sent : p.read}장
+        <span className="ml-1.5 text-[18px] font-bold text-sub">{label}</span>
       </p>
       <div
         role="progressbar"
-        aria-label="사진 읽는 중"
+        aria-label={`사진 ${label}`}
         aria-valuenow={pct}
         aria-valuemin={0}
         aria-valuemax={100}
         className="mt-5 h-3 overflow-hidden rounded-full bg-muted"
       >
         <div
-          className="h-full rounded-full bg-butter"
+          className="h-full rounded-full bg-butter transition-[width] duration-300"
           style={{ width: `${t * 100}%` }}
         />
       </div>
@@ -276,7 +389,8 @@ function Result({
   onHowTo: () => void;
   onDone: () => void;
 }) {
-  const total = upload.ok + upload.noLocation + upload.noTime;
+  const total =
+    upload.ok + upload.noLocation + upload.noTime + upload.unreadable;
   const noLocation = total ? upload.noLocation / total : 0;
   return (
     <>
@@ -334,7 +448,12 @@ function Result({
             {upload.noLocation}장
           </span>
         </li>
-        <li className="flex items-start gap-3 py-4">
+        <li
+          className={cn(
+            "flex items-start gap-3 py-4",
+            upload.unreadable > 0 && "border-b border-line",
+          )}
+        >
           <ClockAlertIcon
             size={20}
             strokeWidth={2}
@@ -348,6 +467,24 @@ function Result({
           </div>
           <span className="tnum text-[16px] font-bold">{upload.noTime}장</span>
         </li>
+        {upload.unreadable > 0 && (
+          <li className="flex items-start gap-3 py-4">
+            <ImageOffIcon
+              size={20}
+              strokeWidth={2}
+              className="mt-0.5 shrink-0 text-sub"
+            />
+            <div className="flex-1">
+              <p className="text-[16px] font-medium">읽을 수 없는 사진</p>
+              <p className="mt-0.5 text-[13px] leading-normal font-medium text-sub">
+                파일이 손상됐거나 형식이 맞지 않아
+              </p>
+            </div>
+            <span className="tnum text-[16px] font-bold">
+              {upload.unreadable}장
+            </span>
+          </li>
+        )}
       </ul>
       <Button onClick={onDone} className="mt-6">
         지도에서 보기

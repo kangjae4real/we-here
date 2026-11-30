@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GoneScreen } from "@/features/entry/GoneScreen";
 import { Segmented } from "@/features/ui/controls";
@@ -13,13 +13,15 @@ import { useChat } from "./chat/useChat";
 import {
   type MapInset,
   type MapScene,
+  type Session,
   type SheetState,
   TABS,
   type TabId,
 } from "./contract";
 import { HeatPanel } from "./heat/HeatPanel";
 import { MapCanvas } from "./MapCanvas";
-import { getRoom, type Room as RoomData } from "./mock";
+import type { Room as RoomData } from "./model";
+import { RoomLoading } from "./RoomLoading";
 import { RecordsPanel } from "./records/RecordsPanel";
 import { MomentCard } from "./replay/MomentCard";
 import { CollapsedReplay, MomentChip, ReplayPanel } from "./replay/ReplayPanel";
@@ -28,6 +30,7 @@ import { SettingsPanel } from "./settings/SettingsPanel";
 import { FlowHeader, Panel, TopBar } from "./shell/chrome";
 import { Sheet, sheetHeights, useViewport } from "./shell/Sheet";
 import { UploadFlow } from "./upload/UploadFlow";
+import { useRoom } from "./useRoom";
 
 type Flow = "upload" | "settings";
 const FLOW_TITLE: Record<Flow, string> = {
@@ -40,19 +43,35 @@ const CARD_H = 610;
 
 export function RoomScreen() {
   const { roomId } = useParams<{ roomId: string }>();
-  const room = getRoom(roomId);
-  if (room.status !== "ok") return <GoneScreen kind={room.status} />;
-  // Keyed so a route change (e.g. 10a → /r/waiting) starts from fresh state.
-  return <Room key={room.id} room={room} />;
+  const router = useRouter();
+  const { state, refresh } = useRoom(roomId);
+  const invite = state.kind === "no-access" ? state.invite : undefined;
+  // An invite link opened on a device with no token for this room: go join.
+  useEffect(() => {
+    if (invite) router.replace(`/r/${roomId}/join#i=${invite}`);
+  }, [invite, roomId, router]);
+
+  if (state.kind === "gone") return <GoneScreen kind="expired" />;
+  if (state.kind === "no-access" && !invite)
+    return <GoneScreen kind={state.removed ? "removed" : "no-access"} />;
+  if (state.kind !== "ready")
+    return <RoomLoading failing={state.kind === "loading" && state.failing} />;
+  return (
+    <Room
+      key={state.room.id}
+      room={state.room}
+      session={{ token: state.token, refresh }}
+    />
+  );
 }
 
 /** Map fills the screen; tabs live in a bottom sheet (mobile) or a left panel (md+). */
-function Room({ room }: { room: RoomData }) {
+function Room({ room, session }: { room: RoomData; session: Session }) {
   const desktop = useIsDesktop();
   const viewport = useViewport();
   const heights = sheetHeights(viewport);
   const replay = useReplay(room);
-  const chat = useChat(room);
+  const chat = useChat(room, session);
   const [tab, setTab] = useState<TabId>("record");
   const [flow, setFlow] = useState<Flow | null>(null);
   const [sheet, setSheet] = useState<SheetState>("mid");
@@ -125,6 +144,7 @@ function Room({ room }: { room: RoomData }) {
     flow === "upload" ? (
       <UploadFlow
         room={room}
+        session={session}
         onDone={() => {
           setFlow(null);
           setTab("record");
@@ -132,11 +152,15 @@ function Room({ room }: { room: RoomData }) {
         }}
       />
     ) : flow === "settings" ? (
-      <SettingsPanel room={room} />
+      <SettingsPanel room={room} session={session} />
     ) : miniReplay ? (
       <CollapsedReplay room={room} replay={replay} />
     ) : tab === "record" ? (
-      <RecordsPanel room={room} onUpload={() => openFlow("upload")} />
+      <RecordsPanel
+        room={room}
+        session={session}
+        onUpload={() => openFlow("upload")}
+      />
     ) : tab === "replay" ? (
       <ReplayPanel
         room={room}
@@ -160,8 +184,9 @@ function Room({ room }: { room: RoomData }) {
   );
 
   const scene: MapScene = {
-    dots: room.points.length === 0 ? "none" : room.b ? "all" : "a",
+    dots: room.points.length === 0 ? "none" : "all",
     heat: tab === "heat",
+    // The blinking ghost is a B diamond near A's dots: only for an empty B seat.
     ghostB: room.b === null,
     focus:
       tab === "heat" && selected !== null
@@ -197,7 +222,7 @@ function Room({ room }: { room: RoomData }) {
         }
       />
       <Legend
-        a={room.a.nickname}
+        a={room.a?.nickname ?? "상대"}
         b={room.b?.nickname ?? "상대"}
         className="absolute top-[calc(80px+env(safe-area-inset-top))] left-4 z-10 md:top-auto md:right-[max(24px,env(safe-area-inset-right))] md:bottom-[max(24px,env(safe-area-inset-bottom))] md:left-auto"
       />

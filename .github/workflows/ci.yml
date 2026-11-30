@@ -36,6 +36,9 @@ jobs:
       - run: pnpm --filter web build
         env:
           API_URL: https://api.invalid # the build bakes in the rewrite target but never calls it
+      - run: pnpm --filter web test
+      # The committed client must match contract/openapi.json (the api test guards that file).
+      - run: pnpm --filter web api:gen && git diff --exit-code apps/web/src/lib/api.gen.ts
       - run: pnpm --filter api test
       - run: pnpm --filter api test:e2e
 

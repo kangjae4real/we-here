@@ -9,7 +9,7 @@ import { Name, Sparkles, type Who } from "@/features/ui/marks";
 import { easeOutCubic, fly, rise } from "@/features/ui/motion";
 import { cn } from "@/lib/utils";
 import type { Replay } from "../contract";
-import type { Room } from "../mock";
+import type { Room } from "../model";
 
 /** 07c/07d 스친 순간 card. Re-keyed per moment so "다음 순간 보기" replays the entrance. */
 export function MomentCard({ room, replay }: { room: Room; replay: Replay }) {
@@ -21,7 +21,7 @@ export function MomentCard({ room, replay }: { room: Room; replay: Replay }) {
 function Card({ room, replay, i }: { room: Room; replay: Replay; i: number }) {
   const m = room.moments[i];
   const last = i === room.moments.length - 1;
-  const names = { a: room.a.nickname, b: room.b?.nickname ?? "" };
+  const names = { a: room.a?.nickname ?? "", b: room.b?.nickname ?? "" };
   const id = useId();
   const ref = useRef<HTMLElement>(null);
   // The opener is gone (inert sheet / unmounted list), so land keyboard and SR users here; preventScroll keeps short screens from clipping the badge.
@@ -126,6 +126,8 @@ function Polaroid({
         alt={alt}
         width={148}
         height={148}
+        // Signed API thumbnails are already 320px JPEGs.
+        unoptimized
         className="size-[148px] rounded-[8px] object-cover"
       />
       <figcaption className="flex h-8 items-center justify-center text-[14px] font-semibold">

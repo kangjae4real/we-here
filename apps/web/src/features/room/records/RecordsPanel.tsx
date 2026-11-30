@@ -3,28 +3,63 @@
 import {
   ClockIcon,
   ImagePlusIcon,
+  KeyRoundIcon,
   MapPinIcon,
   Share2Icon,
   SparkleIcon,
+  XIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useState, useSyncExternalStore } from "react";
 import { Button, LinkBox } from "@/features/ui/controls";
-import { EmptyBlock } from "@/features/ui/feedback";
+import { ConfirmDialog, EmptyBlock } from "@/features/ui/feedback";
 import { GhostMark, Mark, Name } from "@/features/ui/marks";
 import { rise } from "@/features/ui/motion";
-import type { Room } from "../mock";
+import { api, auth } from "@/lib/api";
+import { inviteLink, personalLink } from "@/lib/session";
+import type { Session } from "../contract";
+import { other, type Person, partner, type Room } from "../model";
 import { BigNumber, FloatingToast, type Notice, Row } from "../shell/chrome";
 
 /** 05 기록 tab, or the S1 (no photos) / S2 (partner not joined) empty states. */
 export function RecordsPanel({
   room,
+  session,
   onUpload,
 }: {
   room: Room;
+  session: Session;
   onUpload: () => void;
 }) {
-  if (!room.b) return <Waiting roomId={room.id} />;
+  const [notice, setNotice] = useState<Notice | null>(null);
+  return (
+    <>
+      <SaveLink roomId={room.id} token={session.token} notify={setNotice} />
+      <Records
+        room={room}
+        session={session}
+        onUpload={onUpload}
+        notify={setNotice}
+      />
+      {/* Up here, so a toast outlives the view that raised it (deleting the last photo empties the tab). */}
+      <FloatingToast notice={notice} onDismiss={() => setNotice(null)} />
+    </>
+  );
+}
+
+function Records({
+  room,
+  session,
+  onUpload,
+  notify,
+}: {
+  room: Room;
+  session: Session;
+  onUpload: () => void;
+  notify: (notice: Notice) => void;
+}) {
+  const [doomed, setDoomed] = useState<string | null>(null);
+  if (!partner(room)) return <Waiting room={room} />;
   if (room.points.length === 0)
     return (
       <div className="pt-6 md:pt-[180px]">
@@ -41,18 +76,18 @@ export function RecordsPanel({
   return (
     <div>
       <div className="grid grid-cols-2 gap-4 pt-2">
-        <div>
-          <Name who="a" className="text-[14px] font-semibold">
-            {room.a.nickname}
-          </Name>
-          <BigNumber n={room.a.photoCount} className="mt-1" />
-        </div>
-        <div>
-          <Name who="b" className="text-[14px] font-semibold">
-            {room.b.nickname}
-          </Name>
-          <BigNumber n={room.b.photoCount} className="mt-1" />
-        </div>
+        {(["a", "b"] as const).map((who) => {
+          // Both seats are taken past the S2 check above.
+          const p = room[who] as Person;
+          return (
+            <div key={who}>
+              <Name who={who} className="text-[14px] font-semibold">
+                {p.nickname}
+              </Name>
+              <BigNumber n={p.photoCount} className="mt-1" />
+            </div>
+          );
+        })}
       </div>
       <div className="my-3 h-px bg-line" />
       <Row
@@ -67,7 +102,7 @@ export function RecordsPanel({
       />
       <Row
         icon={<MapPinIcon size={20} strokeWidth={2} />}
-        label="함께 간 장소"
+        label="만난 뒤 다녀간 곳"
         value={`${room.records.placesTogether}곳`}
       />
       <Button
@@ -85,42 +120,139 @@ export function RecordsPanel({
           <ul className="grid grid-cols-3 gap-2">
             {room.recentPhotos.map((p, i) => (
               <motion.li
-                key={p.src + p.who}
+                key={p.id}
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.3, delay: 0.1 + i * 0.04 }}
                 className="relative aspect-square overflow-hidden rounded-[12px] bg-muted"
               >
-                {/* biome-ignore lint/performance/noImgElement: local sample photos, no optimization needed in a 120px tile */}
+                {/* biome-ignore lint/performance/noImgElement: signed 320px API thumbnails, nothing left to optimize in a 120px tile */}
                 <img src={p.src} alt="" className="size-full object-cover" />
                 <span className="absolute top-1.5 left-1.5">
                   <Mark who={p.who} size={14} />
                 </span>
+                {p.who === room.me && (
+                  <button
+                    type="button"
+                    aria-label="이 사진 지우기"
+                    onClick={() => setDoomed(p.id)}
+                    className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-ink/60 text-white outline-none hover:bg-ink/80 focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <XIcon size={14} strokeWidth={2.5} />
+                  </button>
+                )}
               </motion.li>
             ))}
           </ul>
         </div>
       )}
+      <ConfirmDialog
+        open={doomed !== null}
+        title="이 사진을 지울까?"
+        desc="지도와 스친 순간에서도 빠져."
+        confirm="지우기"
+        danger
+        onCancel={() => setDoomed(null)}
+        onConfirm={async () => {
+          const id = doomed;
+          setDoomed(null);
+          if (!id) return;
+          try {
+            await api.photos.deletePhoto(room.id, id, auth(session.token));
+            session.refresh();
+            notify({ text: "사진을 지웠어" });
+          } catch {
+            notify({ text: "못 지웠어. 다시 해볼래?" });
+          }
+        }}
+      />
     </div>
+  );
+}
+
+/**
+ * This device holds the only key to my seat (design: 토큰 보관), so right after making or
+ * joining a room ask, strongly, to keep my personal link somewhere else. Shown until copied
+ * or dismissed.
+ */
+function SaveLink({
+  roomId,
+  token,
+  notify,
+}: {
+  roomId: string;
+  token: string;
+  notify: (notice: Notice) => void;
+}) {
+  const key = `we-here:link-saved:${roomId}`;
+  // The room screen only renders on the client, after its data loads.
+  const [saved, setSaved] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const url = personalLink(roomId, token);
+
+  function done() {
+    try {
+      localStorage.setItem(key, "1");
+    } catch {}
+    setSaved(true);
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      notify({ text: "내 링크를 복사했어. 카톡 나와의 채팅에 보내 둬" });
+      done();
+    } catch {
+      notify({ text: "복사가 안 됐어. 링크를 길게 눌러 복사해줘" });
+    }
+  }
+
+  return (
+    <>
+      {!saved && (
+        <div className="mb-4 rounded-[20px] bg-butter-soft p-4">
+          <p className="flex items-center gap-1.5 text-[14px] font-bold">
+            <KeyRoundIcon size={18} strokeWidth={2} /> 내 링크를 저장해줘
+          </p>
+          <p className="mt-1 text-[13px] leading-normal font-medium text-sub">
+            이 방은 이 브라우저에서만 열려. 다른 폰이나 브라우저에서 이어하려면
+            이 링크로 열어줘
+          </p>
+          <div className="mt-3">
+            <LinkBox url={url.replace(/^https?:\/\//, "")} onCopy={copy} />
+          </div>
+          <button
+            type="button"
+            onClick={done}
+            className="mt-2 text-[13px] font-semibold text-sub underline underline-offset-4"
+          >
+            나중에 할게
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
 const noop = () => () => {};
 
-/** S2: invite link for the partner who hasn't joined yet. */
-function Waiting({ roomId }: { roomId: string }) {
-  const host = useSyncExternalStore(
+/** S2: invite link for the partner who hasn't joined yet (or a new one after someone left). */
+function Waiting({ room }: { room: Room }) {
+  const url = useSyncExternalStore(
     noop,
-    () => window.location.host,
-    () => "we-here.app",
+    () => (room.inviteSecret ? inviteLink(room.id, room.inviteSecret) : ""),
+    () => "",
   );
   const [notice, setNotice] = useState<Notice | null>(null);
-  // shortcut: the API's invite link also carries `#<inviteSecret>`; add it when room data comes from the API.
-  const path = `/r/${roomId}/join`;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      await navigator.clipboard.writeText(url);
       setNotice({ text: "링크를 복사했어" });
     } catch {
       // No clipboard (plain-http LAN testing) or permission denied.
@@ -129,10 +261,9 @@ function Waiting({ roomId }: { roomId: string }) {
   }
 
   async function share() {
-    const url = `${window.location.origin}${path}`;
     if (!("share" in navigator)) return copy();
     // Dismissing the share sheet rejects; that's not an error worth showing.
-    await navigator.share({ title: "we-here", url }).catch(() => {});
+    await navigator.share({ title: "우리, 여기", url }).catch(() => {});
   }
 
   return (
@@ -147,10 +278,11 @@ function Waiting({ roomId }: { roomId: string }) {
       </span>
       <p className="text-[18px] font-bold">상대가 아직 안 들어왔어</p>
       <p className="mt-1.5 text-[14px] font-medium text-sub">
-        들어오면 주황 마름모가 지도에 생겨
+        들어오면 {other(room.me) === "b" ? "주황 마름모" : "초록 동그라미"}가
+        지도에 생겨
       </p>
       <div className="mt-6 w-full">
-        <LinkBox url={`${host}${path}`} onCopy={copy} />
+        <LinkBox url={url.replace(/^https?:\/\//, "")} onCopy={copy} />
       </div>
       <Button
         onClick={share}

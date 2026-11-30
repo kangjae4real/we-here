@@ -28,7 +28,7 @@ import {
 } from "./map/geo";
 import { Overlay } from "./map/Overlay";
 import { PlaceholderMap } from "./map/Placeholder";
-import type { Room } from "./mock";
+import type { Room } from "./model";
 
 // The Maps JS API needs only the client ID. The client secret is for server-side
 // REST calls and must not reach the browser bundle.

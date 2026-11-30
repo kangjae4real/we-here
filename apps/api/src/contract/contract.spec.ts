@@ -21,6 +21,7 @@ describe('emitted contract', () => {
     await app.close();
     await expect(out.types).toMatchFileSnapshot(OUTPUTS.types);
     await expect(out.openapi).toMatchFileSnapshot(OUTPUTS.openapi);
+    await expect(out.document).toMatchFileSnapshot(OUTPUTS.document);
   });
 });
 

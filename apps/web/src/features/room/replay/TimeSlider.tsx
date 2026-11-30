@@ -26,7 +26,7 @@ const KEYS: Record<string, number> = {
 
 /**
  * Play button + timeline track. Bands: ① gray until the first moment, ② butter,
- * ③ mint tail (함께한 기억). The track is a real slider: arrows step a month,
+ * ③ mint tail (만난 뒤 우리 기록). The track is a real slider: arrows step a month,
  * PageUp/Down a year, pointer drag and click seek.
  */
 export function TimeSlider({

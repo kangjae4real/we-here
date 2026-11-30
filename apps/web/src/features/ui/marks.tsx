@@ -130,15 +130,22 @@ export function AvatarPair({
   b,
   ghostB,
 }: {
-  a: string;
+  /** Missing while seat A is empty (the person who made the room left). */
+  a?: string;
   b?: string;
   ghostB?: boolean;
 }) {
   return (
     <span className="flex items-center -space-x-1.5">
-      <span className="grid size-7 place-items-center rounded-full border-2 border-white bg-a text-[11px] font-bold text-white">
-        {initial(a)}
-      </span>
+      {a ? (
+        <span className="grid size-7 place-items-center rounded-full border-2 border-white bg-a text-[11px] font-bold text-white">
+          {initial(a)}
+        </span>
+      ) : (
+        <span className="grid size-7 place-items-center">
+          <GhostMark className="size-5 rounded-full" />
+        </span>
+      )}
       <span className="grid size-7 place-items-center">
         {ghostB || !b ? (
           <GhostMark className="size-5 rounded-[6px]" />
@@ -175,7 +182,7 @@ export function Logo({ size = "sm" }: { size?: "sm" | "lg" }) {
           size === "lg" ? "text-[20px]" : "text-[16px]",
         )}
       >
-        we-here
+        우리, 여기
       </span>
     </span>
   );

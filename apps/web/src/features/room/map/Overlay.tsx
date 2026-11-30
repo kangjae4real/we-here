@@ -5,7 +5,7 @@ import { type ReactNode, type Ref, useEffect, useState } from "react";
 import { sparklePath } from "@/features/ui/marks";
 import { blink, easeOut, twinkle, useLoop } from "@/features/ui/motion";
 import type { MapScene, MomentPhase } from "../contract";
-import type { Moment, Room, Who } from "../mock";
+import type { Moment, Room, Who } from "../model";
 import {
   type Dot,
   densest,
@@ -41,9 +41,11 @@ export function Overlay({
 }) {
   const loop = useLoop();
   const moment = scene.moment && room.moments[scene.moment.index];
-  const dots: Dot[] = room.points
-    .filter((p) => scene.dots === "all" || p.who === "a")
-    .map((p) => ({ ...rel(p), id: p.id, who: p.who }));
+  const dots: Dot[] = room.points.map((p) => ({
+    ...rel(p),
+    id: p.id,
+    who: p.who,
+  }));
 
   return (
     <svg

@@ -25,6 +25,8 @@ import {
   spring,
   useLoop,
 } from "@/features/ui/motion";
+import { ApiError, api, auth, type CreateRoomResponse } from "@/lib/api";
+import { getToken, inviteLink, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Onboard } from "./Onboard";
 
@@ -57,17 +59,47 @@ const STEP_PARAM = ["", "1", "2", "invite"];
 const href = (step: number) =>
   step ? `/new?step=${STEP_PARAM[step]}` : "/new";
 
+// The token itself stays in localStorage only.
+type Created = {
+  room: Pick<CreateRoomResponse, "roomId" | "inviteSecret">;
+  /** The answers it was made with, as sent. */
+  values: string[];
+  nick: string;
+};
+
+/**
+ * The room made in this tab, kept in sessionStorage: phones often reload the tab while
+ * the user is off sharing the link, and the invite step must not make a second room.
+ */
+const CREATED_KEY = "we-here:new-room";
+function savedRoom(): Created | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(CREATED_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
 /** 02a–02c: room name, my nickname, first-met date; then 03: invite. */
 export function NewRoomWizard() {
   const router = useRouter();
   const id = useId();
-  const [values, setValues] = useState(["", "", ""]);
-  const urlStep = Math.max(
-    0,
-    STEP_PARAM.indexOf(useSearchParams().get("step") ?? ""),
+  const stepParam = useSearchParams().get("step") ?? "";
+  // Only a reload on the invite step picks the room back up; a fresh /new starts over.
+  // useSearchParams keeps this page client-rendered, so storage is there on the first render.
+  const [created, setCreated] = useState<Created | null>(() =>
+    stepParam === "invite" ? savedRoom() : null,
   );
-  // A reload or deep link loses the answers: show the first unanswered step and fix the URL.
-  const missing = values.findIndex((v, i) => i < urlStep && !v.trim());
+  const [values, setValues] = useState(() => ["", created?.nick ?? "", ""]);
+  const [error, setError] = useState<string | null>(null);
+  const urlStep = Math.max(0, STEP_PARAM.indexOf(stepParam));
+  // A reload or deep link loses the answers (and the created room): show the first unanswered step and fix the URL.
+  const missing =
+    urlStep === 3
+      ? created
+        ? -1
+        : 2
+      : values.findIndex((v, i) => i < urlStep && !v.trim());
   const step = missing === -1 ? urlStep : missing;
   useEffect(() => {
     if (missing !== -1) history.replaceState(null, "", href(missing));
@@ -104,10 +136,63 @@ export function NewRoomWizard() {
             variants={slide}
             exit="exit"
             className="relative flex flex-1 flex-col"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              if (!value.trim()) return;
+              if (!value.trim() || sent === step) return;
               setSent(step);
+              const answers = values.map((v, i) => (i < 2 ? v.trim() : v));
+              if (step === 2) {
+                setError(null);
+                const remember = (made: Created) => {
+                  try {
+                    sessionStorage.setItem(CREATED_KEY, JSON.stringify(made));
+                  } catch {}
+                  setCreated(made);
+                };
+                // Back from the invite step: same name and nickname keep the room (the invite
+                // may be out already) and a new date is saved on it. Those two can't be edited
+                // later, so changing them makes a new room.
+                const keep =
+                  created?.values?.slice(0, 2).join("\n") ===
+                  answers.slice(0, 2).join("\n");
+                try {
+                  if (created && keep) {
+                    if (created.values[2] !== answers[2]) {
+                      await api.rooms.updateRoom(
+                        created.room.roomId,
+                        { metOn: answers[2] },
+                        auth(getToken(created.room.roomId) ?? ""),
+                      );
+                      remember({ ...created, values: answers });
+                    }
+                  } else {
+                    const { data: room } = await api.rooms.createRoom({
+                      name: answers[0],
+                      nickname: answers[1],
+                      metOn: answers[2],
+                    });
+                    saveToken(room.roomId, room.token);
+                    remember({
+                      room: {
+                        roomId: room.roomId,
+                        inviteSecret: room.inviteSecret,
+                      },
+                      values: answers,
+                      nick: answers[1],
+                    });
+                  }
+                } catch (err) {
+                  setSent(-1);
+                  setError(
+                    created && keep
+                      ? "날짜를 못 바꿨어. 다시 해볼래?"
+                      : err instanceof ApiError && err.code === "rate_limited"
+                        ? "방을 너무 많이 만들었어. 조금 뒤에 다시 해줘"
+                        : "방을 못 만들었어. 다시 해볼래?",
+                  );
+                  return;
+                }
+              }
               history.pushState(null, "", href(step + 1));
             }}
           >
@@ -169,11 +254,19 @@ export function NewRoomWizard() {
                     />
                   )}
                 </div>
+                {step === 2 && error && (
+                  <p
+                    role="alert"
+                    className="mt-2 text-[13px] font-semibold text-error"
+                  >
+                    {error}
+                  </p>
+                )}
               </motion.div>
             </AnimatePresence>
             <div className="mt-auto pt-8">
-              <Button type="submit" disabled={!value.trim()}>
-                {step === 2 ? "방 만들기" : "다음"}
+              <Button type="submit" disabled={!value.trim() || sent === step}>
+                {step < 2 ? "다음" : sent === 2 ? "만드는 중…" : "방 만들기"}
               </Button>
             </div>
           </motion.form>
@@ -186,7 +279,13 @@ export function NewRoomWizard() {
             animate="center"
             className="flex flex-1 flex-col"
           >
-            <Invite nick={values[1]} />
+            {created && (
+              <Invite
+                nick={created.nick}
+                roomId={created.room.roomId}
+                secret={created.room.inviteSecret}
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -245,12 +344,19 @@ function DateField(input: Omit<ComponentProps<"input">, "type" | "className">) {
 }
 
 /** 03: share the invite link and wait for the other person. */
-function Invite({ nick }: { nick: string }) {
+function Invite({
+  nick,
+  roomId,
+  secret,
+}: {
+  nick: string;
+  roomId: string;
+  secret: string;
+}) {
   const router = useRouter();
   const loop = useLoop();
   const [toast, setToast] = useState<string | null>(null);
-  // shortcut: every new room invites into the sample room; the real id and `#<inviteSecret>` come from the create-room API.
-  const url = `${location.origin}/r/sample/join`;
+  const url = inviteLink(roomId, secret);
 
   useEffect(() => {
     if (!toast) return;
@@ -272,13 +378,15 @@ function Invite({ nick }: { nick: string }) {
   const send = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ title: "we-here", url });
+        await navigator.share({ title: "우리, 여기", url });
       } catch {
         return; // closed the share sheet
       }
     } else if (!(await copy())) return;
-    // shortcut: "waiting" is the fixture room where the partner hasn't joined yet.
-    router.push("/r/waiting");
+    try {
+      sessionStorage.removeItem(CREATED_KEY);
+    } catch {}
+    router.push(`/r/${roomId}`);
   };
 
   return (
