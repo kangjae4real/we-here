@@ -112,6 +112,7 @@ we-here/
 │       ├── nest-cli.json
 │       ├── oxlint.json
 │       └── vitest.config*.ts
+├── contract/openapi.json         # api가 코드에서 만드는 OpenAPI 문서. web 클라이언트(api:gen)의 원본
 ├── compose.yaml                  # Postgres + api 컨테이너 (web은 호스트에서 실행)
 ├── Dockerfile                    # api 이미지
 ├── package.json                  # 루트 스크립트 (turbo 호출)
@@ -185,6 +186,7 @@ pnpm --filter api test
 | `build` / `start` | 프로덕션 빌드 / 실행 |
 | `lint` | `biome check` |
 | `test` | `node --test`로 `src/**/*.test.mjs` 실행 (채팅 스트림 파서, 업로드 배치·해시 같은 순수 로직) |
+| `api:gen` | `contract/openapi.json`으로 API 클라이언트 `src/lib/api.gen.ts`를 만듭니다(swagger-typescript-api). api 계약을 바꾼 뒤 실행해 함께 커밋합니다 |
 | `format` | `biome format --write` |
 | `storybook` | `storybook dev -p 6006` |
 | `build-storybook` | 정적 Storybook을 `storybook-static/`에 빌드 |

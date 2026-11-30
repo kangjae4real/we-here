@@ -9,13 +9,12 @@ import { Button, TextField } from "@/features/ui/controls";
 import { josa } from "@/features/ui/josa";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
 import { rise } from "@/features/ui/motion";
-import { ApiError, call, type Schemas } from "@/lib/api";
+import { ApiError, api, type InvitePreview as Preview } from "@/lib/api";
 import { getToken, isRoomId, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { type GoneKind, GoneScreen } from "./GoneScreen";
 import { Onboard } from "./Onboard";
 
-type Preview = Schemas["InvitePreview"];
 type State =
   | { kind: "loading"; failing?: boolean }
   | { kind: "ready"; preview: Preview; secret: string }
@@ -57,11 +56,12 @@ export function JoinScreen() {
     }
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    call<Preview>(`/rooms/${roomId}/invite`, {
-      headers: { "X-Invite-Secret": secret },
-      signal: ctrl.signal,
-    })
-      .then((preview) =>
+    api.rooms
+      .getInvitePreview(roomId, {
+        headers: { "X-Invite-Secret": secret },
+        signal: ctrl.signal,
+      })
+      .then(({ data: preview }) =>
         setState(
           preview.status === "full"
             ? { kind: "gone", why: "full" }
@@ -123,13 +123,10 @@ function JoinForm({
     setBusy(true);
     setError(null);
     try {
-      const res = await call<Schemas["JoinRoomResponse"]>(
-        `/rooms/${roomId}/participants`,
-        {
-          method: "POST",
-          json: { nickname: nick.trim(), inviteSecret: secret },
-        },
-      );
+      const { data: res } = await api.rooms.joinRoom(roomId, {
+        nickname: nick.trim(),
+        inviteSecret: secret,
+      });
       saveToken(roomId, res.token);
       router.replace(`/r/${roomId}`);
     } catch (e) {

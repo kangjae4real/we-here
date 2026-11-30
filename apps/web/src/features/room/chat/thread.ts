@@ -1,8 +1,8 @@
-import type { Schemas } from "@/lib/api";
+import type { ChatFrame, ChatMessage } from "@/lib/api";
 
 // Pure chat plumbing, kept free of React and runtime imports so a plain Node script can check it.
 
-export type Frame = Schemas["ChatFrame"];
+export type Frame = ChatFrame;
 
 /**
  * A stored message, plus what only this tab knows about it.
@@ -10,7 +10,7 @@ export type Frame = Schemas["ChatFrame"];
  * `stored`: the server has its own copy, so the next fetch replaces it.
  * `key`: the id it first rendered under, kept when the server id replaces a local one.
  */
-export type Msg = Schemas["ChatMessage"] & {
+export type Msg = ChatMessage & {
   local?: boolean;
   stored?: boolean;
   key?: string;
@@ -79,7 +79,7 @@ export function anchorOf(list: readonly Msg[]): string | null {
 export function merge(
   list: readonly Msg[],
   anchor: string | null,
-  page: readonly Schemas["ChatMessage"][],
+  page: readonly ChatMessage[],
 ): Msg[] {
   const fetched = list.filter((m) => !m.local);
   const kept =

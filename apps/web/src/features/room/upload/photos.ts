@@ -1,9 +1,9 @@
-import type { Schemas } from "@/lib/api";
+import type { PhotoMeta } from "@/lib/api";
 
 // Upload pipeline pieces for `POST /rooms/{id}/photos` (contract: apps/api/src/photos/photos.controller.ts).
 // Everything but `makeThumb` also runs in Node, so the EXIF → meta → batch steps can be checked outside a browser.
 
-export type Meta = Omit<Schemas["PhotoMeta"], "clientIndex">;
+export type Meta = Omit<PhotoMeta, "clientIndex">;
 /** One photo ready to send: what the API stores, plus its thumbnail when one could be made. */
 export type Photo = { meta: Meta; thumb: Blob | null };
 /** Why a picked file isn't sent. No `DateTimeOriginal` wins over no location: screenshots have neither. */
@@ -127,16 +127,16 @@ export function batches(photos: Photo[]): Photo[][] {
   return out;
 }
 
-/** The multipart body: part `meta` (JSON array, `clientIndex` = position) and `thumb_{clientIndex}` per thumbnail. */
-export function form(batch: Photo[]): FormData {
-  const body = new FormData();
-  const meta = batch.map((p, clientIndex) => ({ ...p.meta, clientIndex }));
-  body.append(
-    "meta",
-    new Blob([JSON.stringify(meta)], { type: "application/json" }),
-  );
+/**
+ * The multipart parts for `api.photos.uploadPhotos`: `meta` (`clientIndex` = position; the client
+ * sends it as a JSON field) and `thumb_{clientIndex}` per thumbnail.
+ */
+export function parts(batch: Photo[]) {
+  const body: { meta: PhotoMeta[]; [thumb: string]: PhotoMeta[] | Blob } = {
+    meta: batch.map((p, clientIndex) => ({ ...p.meta, clientIndex })),
+  };
   batch.forEach((p, i) => {
-    if (p.thumb) body.append(`thumb_${i}`, p.thumb, `${i}.jpg`);
+    if (p.thumb) body[`thumb_${i}`] = p.thumb;
   });
   return body;
 }

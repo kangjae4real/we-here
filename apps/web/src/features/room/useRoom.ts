@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type ApiRoom, call, type Snapshot } from "@/lib/api";
+import {
+  ApiError,
+  type Room as ApiRoom,
+  api,
+  auth,
+  type Snapshot,
+} from "@/lib/api";
 import {
   clearFragment,
   dropToken,
@@ -69,7 +75,8 @@ export function useRoom(roomId: string) {
       // Only a 401/404 proves the link dead; on a network error or 5xx keep it in the
       // address bar, so a reload tries it again.
       let unsure = false;
-      call(`/rooms/${roomId}`, { token: t })
+      api.rooms
+        .getRoom(roomId, auth(t))
         .then(
           () => saveToken(roomId, t),
           (e) => {
@@ -120,10 +127,10 @@ export function useRoom(roomId: string) {
       }
       running = true;
       try {
-        const room = await call<ApiRoom>(`/rooms/${roomId}`, {
-          token: token as string,
-          signal: ctrl.signal,
-        });
+        const { data: room } = await api.rooms.getRoom(
+          roomId,
+          auth(token as string, ctrl.signal),
+        );
         const changed = !snap || room.revision > snap.revision;
         if (changed) labelTries = 0;
         if (
@@ -131,10 +138,10 @@ export function useRoom(roomId: string) {
           Date.now() - snapAt > SNAPSHOT_MAX_AGE_MS ||
           (snap && missingLabel(snap) && labelTries++ < LABEL_RETRIES)
         ) {
-          snap = await call<Snapshot>(`/rooms/${roomId}/snapshot`, {
-            token: token as string,
-            signal: ctrl.signal,
-          });
+          ({ data: snap } = await api.analysis.getSnapshot(
+            roomId,
+            auth(token as string, ctrl.signal),
+          ));
           snapAt = Date.now();
           snapKey = JSON.stringify(snap);
         }

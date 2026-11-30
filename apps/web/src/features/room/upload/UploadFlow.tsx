@@ -17,7 +17,7 @@ import { josa } from "@/features/ui/josa";
 import { Name } from "@/features/ui/marks";
 import { easeOut, pop, press, rise } from "@/features/ui/motion";
 import { useIsDesktop } from "@/features/ui/useIsDesktop";
-import { ApiError, call, type Schemas } from "@/lib/api";
+import { ApiError, api, auth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Session } from "../contract";
 import type { Room, UploadResult, Who } from "../model";
@@ -25,9 +25,9 @@ import { BigNumber, FloatingToast, type Notice } from "../shell/chrome";
 import {
   batches,
   canHash,
-  form,
   makeThumb,
   type Photo,
+  parts,
   readMeta,
   type Skip,
 } from "./photos";
@@ -251,11 +251,7 @@ function Reading({
   const end = useEffectEvent(onEnd);
   // Effect Events, so a new `session` object from a parent render doesn't restart the upload.
   const send = useEffectEvent((batch: Photo[]) =>
-    call<Schemas["UploadPhotosResponse"]>(`/rooms/${roomId}/photos`, {
-      method: "POST",
-      token: session.token,
-      body: form(batch),
-    }),
+    api.photos.uploadPhotos(roomId, parts(batch), auth(session.token)),
   );
   const refresh = useEffectEvent(() => session.refresh());
 
@@ -283,7 +279,9 @@ function Reading({
         let errors = 0;
         for (const batch of batches(photos)) {
           if (!live) return;
-          const { results } = await send(batch);
+          const {
+            data: { results },
+          } = await send(batch);
           // The room poll refetches the snapshot when revision rose, so the new dots show up.
           refresh();
           for (const r of results) r.status === "error" ? errors++ : ok++;

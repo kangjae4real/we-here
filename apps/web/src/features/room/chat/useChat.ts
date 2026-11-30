@@ -1,5 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { API_BASE, ApiError, call, type Schemas, toApiError } from "@/lib/api";
+import {
+  ApiError,
+  type ChatMessage as ApiMessage,
+  api,
+  auth,
+  type ChatQuota,
+} from "@/lib/api";
 import type { Chat, Session } from "../contract";
 import {
   type ChatMessage,
@@ -46,7 +52,7 @@ export function useChat(room: Room, session: Session): Chat {
     undefined,
   );
   const seq = useRef(0);
-  const [quota, setQuota] = useState<Schemas["ChatQuota"]>(room.chat);
+  const [quota, setQuota] = useState<ChatQuota>(room.chat);
   const [seenChat, setSeenChat] = useState(room.chat);
   if (room.chat !== seenChat) {
     setSeenChat(room.chat);
@@ -55,7 +61,6 @@ export function useChat(room: Room, session: Session): Chat {
   // Service-wide daily cap hit: off until this time (next KST midnight).
   const [dayUntil, setDayUntil] = useState<string | null>(null);
 
-  const base = `/rooms/${room.id}`;
   const me = mine(room);
   const consent = !me.aiConsent
     ? "me"
@@ -73,12 +78,13 @@ export function useChat(room: Room, session: Session): Chat {
 
   /** History after `anchor` (all pages), or the latest page when null. */
   async function history(anchor: string | null) {
-    const out: Schemas["ChatMessage"][] = [];
+    const out: ApiMessage[] = [];
     let after = anchor;
     for (;;) {
-      const page = await call<Schemas["ChatHistory"]>(
-        `${base}/chat/messages${after ? `?after=${after}&limit=100` : ""}`,
-        { token: session.token },
+      const { data: page } = await api.chat.listChatMessages(
+        room.id,
+        after ? { after, limit: 100 } : {},
+        auth(session.token),
       );
       out.push(...page.messages);
       if (!after || !page.hasMore || !page.messages.length) return out;
@@ -97,7 +103,7 @@ export function useChat(room: Room, session: Session): Chat {
       do {
         syncAgain.current = false;
         let anchor = anchorOf(list.current);
-        let page: Schemas["ChatMessage"][];
+        let page: ApiMessage[];
         try {
           page = await history(anchor);
         } catch (e) {
@@ -154,12 +160,8 @@ export function useChat(room: Room, session: Session): Chat {
   }, [dayUntil]);
 
   /** A question turned down before any answer streamed: what stays in the list. */
-  async function refused(res: Response, q: Msg, a: Msg): Promise<Msg[]> {
-    const body = await res
-      .clone()
-      .json()
-      .catch(() => null);
-    const { status, code } = await toApiError(res);
+  function refused(e: ApiError, q: Msg, a: Msg): Msg[] {
+    const { status, code, resetAt } = e;
     const fail = (note: string, extra: Partial<Msg> = {}): Msg[] => [
       q,
       { ...a, ...extra, status: "failed", note },
@@ -171,13 +173,11 @@ export function useChat(room: Room, session: Session): Chat {
         setQuota((x) => ({
           ...x,
           used: Math.max(x.used, x.limit),
-          resetAt: body?.resetAt ?? x.resetAt,
+          resetAt: resetAt ?? x.resetAt,
         }));
         return [];
       case "global_chat_quota_exceeded":
-        setDayUntil(
-          body?.resetAt ?? new Date(Date.now() + 3_600_000).toISOString(),
-        );
+        setDayUntil(resetAt ?? new Date(Date.now() + 3_600_000).toISOString());
         return [];
       case "server_misconfigured":
         return fail(OFF, { retry: false });
@@ -227,18 +227,12 @@ export function useChat(room: Room, session: Session): Chat {
     };
     setLive([q, a]);
     let res: Response | null = null;
+    let refusal: ApiError | null = null;
     let ended = false;
     try {
-      res = await fetch(`${API_BASE}${base}/chat`, {
-        method: "POST",
-        headers: {
-          "X-Participant-Token": session.token,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ content }),
-        cache: "no-store",
-      });
-      if (res.ok && res.body)
+      // NDJSON: the client leaves the body unread for us.
+      res = await api.chat.chat(room.id, { content }, auth(session.token));
+      if (res.body)
         for await (const f of readFrames(res.body)) {
           if (f.type === "meta") {
             q = { ...q, id: f.userMessageId };
@@ -260,12 +254,14 @@ export function useChat(room: Room, session: Session): Chat {
           }
           setLive([q, a]);
         }
-    } catch {
-      // No response, or the stream broke: decided below from what arrived.
+    } catch (e) {
+      // Turned down before streaming; otherwise no response, or the stream broke:
+      // decided below from what arrived.
+      if (e instanceof ApiError && e.status > 0) refusal = e;
     }
     let keep: Msg[];
-    if (!res) keep = [q, { ...a, status: "failed", note: FAILED }];
-    else if (!res.ok) keep = await refused(res, q, a);
+    if (refusal) keep = refused(refusal, q, a);
+    else if (!res) keep = [q, { ...a, status: "failed", note: FAILED }];
     else {
       const end: Msg = ended ? a : { ...a, status: "failed", note: CUT };
       keep = [q, end].map((m) => ({ ...m, stored: true }));
@@ -274,7 +270,7 @@ export function useChat(room: Room, session: Session): Chat {
     setLive(null);
     commit([...list.current, ...keep]);
     // A cut answer keeps its note until something else syncs (the server finishes it anyway).
-    if (!res?.ok || ended) void sync();
+    if (!res || refusal || ended) void sync();
   }
 
   function retry(id: string) {
@@ -290,11 +286,11 @@ export function useChat(room: Room, session: Session): Chat {
 
   async function allowAi() {
     try {
-      await call(`${base}/participants/me`, {
-        method: "PATCH",
-        token: session.token,
-        json: { aiConsent: true },
-      });
+      await api.rooms.updateMe(
+        room.id,
+        { aiConsent: true },
+        auth(session.token),
+      );
       session.refresh();
       return true;
     } catch (e) {

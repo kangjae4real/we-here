@@ -16,7 +16,7 @@ import { IconButton } from "@/features/ui/controls";
 import { ConfirmDialog } from "@/features/ui/feedback";
 import { josa } from "@/features/ui/josa";
 import { GhostMark, Name } from "@/features/ui/marks";
-import { call } from "@/lib/api";
+import { api, auth } from "@/lib/api";
 import { dropToken, personalLink } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { Session } from "../contract";
@@ -50,7 +50,6 @@ export function SettingsPanel({
   const me = mine(room);
   const them = partner(room);
   const b = them?.nickname;
-  const base = `/rooms/${room.id}`;
 
   /** Runs one change against the API, then polls so every tab sees it. */
   async function change(run: () => Promise<unknown>, done?: Notice) {
@@ -72,11 +71,7 @@ export function SettingsPanel({
     if (!value || value === room.metOn) return;
     setMetOn(value);
     const ok = await change(() =>
-      call(base, {
-        method: "PATCH",
-        token: session.token,
-        json: { metOn: value },
-      }),
+      api.rooms.updateRoom(room.id, { metOn: value }, auth(session.token)),
     );
     if (!ok) setMetOn(null);
   }
@@ -174,11 +169,11 @@ export function SettingsPanel({
               !busy &&
               change(
                 () =>
-                  call(`${base}/participants/me`, {
-                    method: "PATCH",
-                    token: session.token,
-                    json: { aiConsent: false },
-                  }),
+                  api.rooms.updateMe(
+                    room.id,
+                    { aiConsent: false },
+                    auth(session.token),
+                  ),
                 { text: "AI에게 묻기를 껐어" },
               )
             }
@@ -225,10 +220,7 @@ export function SettingsPanel({
           if (!them || busy) return;
           await change(
             () =>
-              call(`${base}/participants/${them.id}`, {
-                method: "DELETE",
-                token: session.token,
-              }),
+              api.rooms.removePartner(room.id, them.id, auth(session.token)),
             { text: "자리를 비웠어. 새 초대 링크로 다시 부를 수 있어" },
           );
         }}
@@ -244,11 +236,7 @@ export function SettingsPanel({
           setConfirm(null);
           if (busy) return;
           await change(
-            () =>
-              call(`${base}/participants/me/photos`, {
-                method: "DELETE",
-                token: session.token,
-              }),
+            () => api.photos.deleteMyPhotos(room.id, auth(session.token)),
             { text: "내 사진을 모두 지웠어" },
           );
         }}
@@ -265,10 +253,7 @@ export function SettingsPanel({
           if (busy) return;
           setBusy(true);
           try {
-            await call(`${base}/participants/me`, {
-              method: "DELETE",
-              token: session.token,
-            });
+            await api.rooms.leaveRoom(room.id, auth(session.token));
             dropToken(room.id, session.token);
             router.push("/");
           } catch {

@@ -15,7 +15,7 @@ import { Button, LinkBox } from "@/features/ui/controls";
 import { ConfirmDialog, EmptyBlock } from "@/features/ui/feedback";
 import { GhostMark, Mark, Name } from "@/features/ui/marks";
 import { rise } from "@/features/ui/motion";
-import { call } from "@/lib/api";
+import { api, auth } from "@/lib/api";
 import { inviteLink, personalLink } from "@/lib/session";
 import type { Session } from "../contract";
 import { other, type Person, partner, type Room } from "../model";
@@ -158,10 +158,7 @@ function Records({
           setDoomed(null);
           if (!id) return;
           try {
-            await call(`/rooms/${room.id}/photos/${id}`, {
-              method: "DELETE",
-              token: session.token,
-            });
+            await api.photos.deletePhoto(room.id, id, auth(session.token));
             session.refresh();
             notify({ text: "사진을 지웠어" });
           } catch {

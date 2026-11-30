@@ -25,7 +25,7 @@ import {
   spring,
   useLoop,
 } from "@/features/ui/motion";
-import { ApiError, call, type Schemas } from "@/lib/api";
+import { ApiError, api, auth, type CreateRoomResponse } from "@/lib/api";
 import { getToken, inviteLink, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Onboard } from "./Onboard";
@@ -61,7 +61,7 @@ const href = (step: number) =>
 
 // The token itself stays in localStorage only.
 type Created = {
-  room: Pick<Schemas["CreateRoomResponse"], "roomId" | "inviteSecret">;
+  room: Pick<CreateRoomResponse, "roomId" | "inviteSecret">;
   /** The answers it was made with, as sent. */
   values: string[];
   nick: string;
@@ -158,25 +158,19 @@ export function NewRoomWizard() {
                 try {
                   if (created && keep) {
                     if (created.values[2] !== answers[2]) {
-                      await call(`/rooms/${created.room.roomId}`, {
-                        method: "PATCH",
-                        token: getToken(created.room.roomId) ?? undefined,
-                        json: { metOn: answers[2] },
-                      });
+                      await api.rooms.updateRoom(
+                        created.room.roomId,
+                        { metOn: answers[2] },
+                        auth(getToken(created.room.roomId) ?? ""),
+                      );
                       remember({ ...created, values: answers });
                     }
                   } else {
-                    const room = await call<Schemas["CreateRoomResponse"]>(
-                      "/rooms",
-                      {
-                        method: "POST",
-                        json: {
-                          name: answers[0],
-                          nickname: answers[1],
-                          metOn: answers[2],
-                        },
-                      },
-                    );
+                    const { data: room } = await api.rooms.createRoom({
+                      name: answers[0],
+                      nickname: answers[1],
+                      metOn: answers[2],
+                    });
                     saveToken(room.roomId, room.token);
                     remember({
                       room: {

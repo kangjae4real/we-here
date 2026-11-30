@@ -69,7 +69,7 @@ export type Chat = {
   /** Asks again the question that failed answer `id` replied to. */
   retry: (id: string) => void;
   /** This room's hourly quota. */
-  quota: import("@/lib/api").Schemas["ChatQuota"];
+  quota: import("@/lib/api").ChatQuota;
   /** Out of questions: "hour" until `quota.resetAt`, "day" when the service-wide daily cap is hit. */
   limited: "hour" | "day" | null;
   /** AI consent (D13): "me" until I turn it on, "partner" while waiting on them (or nobody joined yet). */

@@ -1,4 +1,4 @@
-import { type ApiRoom, type Snapshot, thumbSrc } from "@/lib/api";
+import { type Room as ApiRoom, type Snapshot, thumbSrc } from "@/lib/api";
 
 // View model the room screens draw from, built from the API's Room + Snapshot by `toView`.
 // `a`/`b` are the API's slots A/B, so both people see the same colors (A green circle, B orange diamond).
