@@ -182,7 +182,7 @@ export function Logo({ size = "sm" }: { size?: "sm" | "lg" }) {
           size === "lg" ? "text-[20px]" : "text-[16px]",
         )}
       >
-        we-here
+        우리, 여기
       </span>
     </span>
   );

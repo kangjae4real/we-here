@@ -378,7 +378,7 @@ function Invite({
   const send = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ title: "we-here", url });
+        await navigator.share({ title: "우리, 여기", url });
       } catch {
         return; // closed the share sheet
       }

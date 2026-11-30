@@ -7,7 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { PARAMETERS, RESPONSES, SCHEMAS } from './components.js';
 
-const DESCRIPTION = `we-here NestJS(\`apps/api\`) API 계약이다. 이 문서는 코드(컨트롤러 데코레이터, \`src/contract/components.ts\`, \`src/contract/document.ts\`)에서 생성된다. 서버를 띄우면 \`/docs\`에서 Swagger UI로 볼 수 있다.
+const DESCRIPTION = `우리, 여기 NestJS(\`apps/api\`) API 계약이다. 이 문서는 코드(컨트롤러 데코레이터, \`src/contract/components.ts\`, \`src/contract/document.ts\`)에서 생성된다. 서버를 띄우면 \`/docs\`에서 Swagger UI로 볼 수 있다.
 
 **근거 자료**
 - Figma Make 프로토타입 "두 사람의 스친 순간 찾기" (화면 01~10, 상태 S1~S8)
@@ -46,7 +46,7 @@ const DESCRIPTION = `we-here NestJS(\`apps/api\`) API 계약이다. 이 문서�
 function documentConfig(): Omit<OpenAPIObject, 'paths'> {
   const base = new DocumentBuilder()
     .setOpenAPIVersion('3.1.0')
-    .setTitle('we-here API')
+    .setTitle('우리, 여기 API')
     .setVersion('0.1.0-draft')
     .setDescription(DESCRIPTION)
     .addServer('http://localhost:4000', '로컬 API 직접 호출')
@@ -80,7 +80,7 @@ function documentConfig(): Omit<OpenAPIObject, 'paths'> {
       title: base.info.title,
       version: base.info.version,
       summary:
-        "두 사람의 사진 위치로 '스친 순간'을 찾는 we-here의 NestJS API",
+        "두 사람의 사진 위치로 '스친 순간'을 찾는 우리, 여기의 NestJS API",
       description: base.info.description,
     },
     components: {

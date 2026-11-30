@@ -10,7 +10,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "we-here",
+  title: "우리, 여기",
   description:
     "두 사람의 사진 위치로, 만나기 전 스쳤을지도 모르는 순간을 찾아요",
 };

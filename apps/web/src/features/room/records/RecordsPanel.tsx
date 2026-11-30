@@ -263,7 +263,7 @@ function Waiting({ room }: { room: Room }) {
   async function share() {
     if (!("share" in navigator)) return copy();
     // Dismissing the share sheet rejects; that's not an error worth showing.
-    await navigator.share({ title: "we-here", url }).catch(() => {});
+    await navigator.share({ title: "우리, 여기", url }).catch(() => {});
   }
 
   return (

@@ -14,7 +14,7 @@ export const Default: Story = {
   render: (args) => (
     <HoverCard {...args}>
       <HoverCardTrigger render={<Button variant="link" />}>
-        @we-here
+        우리, 여기
       </HoverCardTrigger>
       <HoverCardContent>
         <p className="text-sm">A short preview shown on hover.</p>

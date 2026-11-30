@@ -10,7 +10,7 @@
   --font-sans:
     "Pretendard Variable", Pretendard, var(--font-geist-sans), system-ui,
     sans-serif;
-  /* we-here design tokens (Figma Make "00 Style Guide") */
+  /* 우리, 여기 design tokens (Figma Make "00 Style Guide") */
   --color-bg: #fffbf5;
   --color-surface: #ffffff;
   --color-line: #ece8e1;
