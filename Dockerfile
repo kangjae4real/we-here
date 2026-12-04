@@ -20,6 +20,23 @@ RUN pnpm --filter api build
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked \
     pnpm --filter api deploy --prod --legacy --store-dir /pnpm-store /out
 
+# next.config.ts is read at build time: the /api/v1 rewrite target and the public map key are baked in.
+FROM source AS web-build
+ARG API_URL=http://api:4000
+ARG NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=
+ENV API_URL=${API_URL} NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=${NEXT_PUBLIC_NAVER_MAP_CLIENT_ID} NEXT_TELEMETRY_DISABLED=1
+RUN pnpm --filter web build
+
+FROM node:${NODE_VERSION}-bookworm-slim AS web
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+COPY --from=web-build --chown=node:node /repo/apps/web/.next/standalone ./
+COPY --from=web-build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+COPY --from=web-build --chown=node:node /repo/apps/web/public ./apps/web/public
+USER node
+EXPOSE 3000
+CMD ["node", "apps/web/server.js"]
+
 FROM node:${NODE_VERSION}-bookworm-slim AS api
 ENV NODE_ENV=production PORT=4000
 WORKDIR /app
