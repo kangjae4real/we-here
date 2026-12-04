@@ -96,6 +96,7 @@ describe('openai-compatible adapter', () => {
       model: 'test-model',
       apiKey: 'sk-test',
       baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/`,
+      reasoningEffort: '',
       fake: { scenario: 'ok', delayMs: 0 },
     };
   });
@@ -137,6 +138,15 @@ describe('openai-compatible adapter', () => {
         { role: 'user', content: 'Q' },
       ],
     });
+    expect(seen.body).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('asks for less hidden reasoning when LLM_REASONING_EFFORT is set', async () => {
+    settings = { ...settings, reasoningEffort: 'none' };
+    reply = sse(delta('네', 'stop'), '[DONE]');
+    await run();
+    expect(seen.body).toMatchObject({ reasoning_effort: 'none' });
+    settings = { ...settings, reasoningEffort: '' };
   });
 
   it('maps 429 to upstream_rate_limited with the provider’s Retry-After', async () => {

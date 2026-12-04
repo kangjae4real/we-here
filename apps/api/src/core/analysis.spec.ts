@@ -35,10 +35,10 @@ describe('encounters', () => {
     expect(far.encounters).toEqual([]);
   });
 
-  it('pairs photos 9 minutes apart but not 11 minutes apart', () => {
-    const within = run(shot('A', '2024-03-01T15:00:00', HONGDAE), shot('B', '2024-03-01T15:09:00', HONGDAE));
-    const outside = run(shot('A', '2024-03-01T15:00:00', HONGDAE), shot('B', '2024-03-01T15:11:00', HONGDAE));
-    expect(within.encounters.map((e) => e.gapMin)).toEqual([9]);
+  it('pairs photos 59 minutes apart but not 61 minutes apart', () => {
+    const within = run(shot('A', '2024-03-01T15:00:00', HONGDAE), shot('B', '2024-03-01T15:59:00', HONGDAE));
+    const outside = run(shot('A', '2024-03-01T15:00:00', HONGDAE), shot('B', '2024-03-01T16:01:00', HONGDAE));
+    expect(within.encounters.map((e) => e.gapMin)).toEqual([59]);
     expect(outside.encounters).toEqual([]);
   });
 
@@ -59,10 +59,10 @@ describe('encounters', () => {
     const { encounters } = run(
       shot('A', '2024-03-01T08:00:00', HONGDAE),
       shot('B', '2024-03-01T08:00:00', north(HONGDAE, 120)),
-      shot('A', '2024-03-01T08:25:00', HONGDAE),
-      shot('B', '2024-03-01T08:26:00', north(HONGDAE, 40)),
-      shot('A', '2024-03-01T08:50:00', HONGDAE),
-      shot('B', '2024-03-01T08:50:00', north(HONGDAE, 40)),
+      shot('A', '2024-03-01T08:25:00', north(HONGDAE, 300)),
+      shot('B', '2024-03-01T08:26:00', north(HONGDAE, 340)),
+      shot('A', '2024-03-01T08:50:00', north(HONGDAE, 300)),
+      shot('B', '2024-03-01T08:50:00', north(HONGDAE, 345)),
     );
     expect(encounters).toHaveLength(1);
     expect(encounters[0]).toMatchObject({ distanceM: 40, gapMin: 1, a: { takenLocal: '2024-03-01T08:25:00' } });
@@ -185,19 +185,19 @@ describe('closest moments', () => {
     shot('A', '2023-01-01T12:00:00', HONGDAE),
     shot('B', '2023-01-01T12:00:00', north(HONGDAE, 300)),
     shot('A', '2023-01-05T12:00:00', HONGDAE),
-    shot('B', '2023-01-05T12:30:00', north(HONGDAE, 100)),
+    shot('B', '2023-01-05T13:30:00', north(HONGDAE, 100)),
     shot('A', '2023-01-09T12:00:00', HONGDAE),
     shot('B', '2023-01-09T12:05:00', north(HONGDAE, 1000)),
     shot('A', '2023-01-13T12:00:00', HONGDAE),
     shot('B', '2023-01-13T14:00:00', north(HONGDAE, 50)),
   ];
 
-  it('shows the three lowest scores of metres/250 + minutes/10 when nothing crossed', () => {
+  it('shows the three lowest scores of metres/250 + minutes/60 when nothing crossed', () => {
     const { closest, labelPoints } = run(...nearMisses());
     expect(closest.map((c) => [c.distanceM, c.gapMin])).toEqual([
       [300, 0],
-      [100, 30],
-      [1000, 5],
+      [100, 90],
+      [50, 120],
     ]);
     expect(new Set(closest.map((c) => c.id)).size).toBe(3);
     expect(closest.every((c) => /^C-[a-z0-9]{6}$/.test(c.id))).toBe(true);
@@ -219,8 +219,8 @@ describe('closest moments', () => {
 
   it('shows a burst of shots from one scene as one card', () => {
     const burstA = [0, 1, 2, 3, 4].map((i) => shot('A', `2023-01-01T14:0${i}:00`, HONGDAE));
-    const burstB = [0, 1, 2, 3, 4].map((i) => shot('B', `2023-01-01T14:4${i}:00`, north(HONGDAE, 100)));
-    const later = [shot('A', '2023-01-10T12:00:00', HONGDAE), shot('B', '2023-01-10T13:00:00', north(HONGDAE, 100))];
+    const burstB = [0, 1, 2, 3, 4].map((i) => shot('B', `2023-01-01T15:4${i}:00`, north(HONGDAE, 100)));
+    const later = [shot('A', '2023-01-10T12:00:00', HONGDAE), shot('B', '2023-01-10T14:00:00', north(HONGDAE, 100))];
     const { closest } = run(...burstA, ...burstB, ...later);
     expect(closest.map((c) => c.a.takenLocal.slice(0, 10))).toEqual(['2023-01-01', '2023-01-10']);
   });
@@ -258,13 +258,13 @@ describe('act 1', () => {
     const places = Array.from({ length: 12 }, (_, i) => north(HONGDAE, i * 1000));
     const photos = places.flatMap((place, i) => [
       shot('A', '2023-01-01T10:00:00', place),
-      shot('B', `2023-01-01T${String(11 + i).padStart(2, '0')}:00:00`, place),
+      shot('B', `2023-01-01T${String(12 + i).padStart(2, '0')}:00:00`, place),
     ]);
-    photos.push(shot('B', '2023-01-01T10:20:00', places[11]));
+    photos.push(shot('B', '2023-01-01T11:30:00', places[11]));
 
     const { act1 } = run(...photos);
     expect(act1.total).toBe(12);
-    expect(act1.items.map((i) => i.gapMin)).toEqual([20, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+    expect(act1.items.map((i) => i.gapMin)).toEqual([90, 120, 180, 240, 300, 360, 420, 480, 540, 600]);
     expect(act1.items[0].cellId).toBe(cellOf(places[11]));
   });
 

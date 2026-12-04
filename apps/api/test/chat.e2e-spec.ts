@@ -49,7 +49,7 @@ async function openChat(room: PairedRoom, seat: Seat, on: Api): Promise<OpenStre
   const res = await on.open('chat', {
     params: { roomId: room.roomId },
     token: seat.token,
-    json: { content: '우리 어디서 스쳤어?' },
+    json: { content: '우리 어디서 마주칠 뻔했어?' },
   });
   if (!('frames' in res)) throw new Error(`chat ${res.status}`);
   return res;
@@ -86,7 +86,7 @@ describe('chat', () => {
   it('streams meta, text and done, and stores the question and the answer', async () => {
     const room = await chatRoom();
     const before = await api.call('getRoom', { params: { roomId: room.roomId }, token: room.a.token });
-    const res = await ask(room, room.b, '  우리 처음 스친 곳 어디야?  ');
+    const res = await ask(room, room.b, '  우리 처음 마주칠 뻔한 곳 어디야?  ');
     expect(res.status).toBe(200);
 
     const [meta, ...more] = frames(res);
@@ -110,7 +110,7 @@ describe('chat', () => {
           id: meta.userMessageId,
           role: 'user',
           authorId: room.b.id,
-          content: '우리 처음 스친 곳 어디야?',
+          content: '우리 처음 마주칠 뻔한 곳 어디야?',
           evidenceIds: [],
           status: 'complete',
         }),
@@ -204,7 +204,7 @@ describe('chat', () => {
       const messages = await settled(room, on);
       const answer = messages.find((m: any) => m.id === meta.assistantMessageId);
       expect(answer.status).toBe('complete');
-      expect(answer.content).toMatch(/^기록을 보니 둘이 스쳤던 것 같아\. \[E-[a-z0-9]{6}\]$/);
+      expect(answer.content).toMatch(/^기록을 보니 둘이 마주칠 뻔했던 것 같아\. \[E-[a-z0-9]{6}\]$/);
     });
   });
 

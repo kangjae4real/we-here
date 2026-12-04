@@ -271,19 +271,19 @@ export interface paths {
     };
     /**
      * 방 화면 데이터 한 벌 (화면 05, 07~08, S1, S4)
-     * @description 사진 목록과 분석 결과(스친 순간, 히트맵, 3막 스토리, 기록 탭 요약)를 **REPEATABLE READ 트랜잭션 하나**에서 읽어 돌려준다.
+     * @description 사진 목록과 분석 결과(마주칠 뻔한 순간, 히트맵, 3막 스토리, 기록 탭 요약)를 **REPEATABLE READ 트랜잭션 하나**에서 읽어 돌려준다.
      *     그래서 `encounters`가 `photos`에 없는 사진을 가리키는 일이 없다.
      *
      *     **분석 규칙 요약**
      *     - 만난 날 기준: 사진의 현지 날짜 `< metOn`이면 "만나기 전"(1·2막), `>= metOn`이면 "만난 후"(3막).
-     *     - 스친 순간(2막): 두 사진 모두 만나기 전, ±10분, 250m 이내. 30분 이내로 이어지고 첫 후보와 500m 안이면 하나로 묶는다.
+     *     - 마주칠 뻔한 순간(2막): 두 사진 모두 만나기 전, ±60분, 250m 이내. 30분 이내로 이어지고 첫 후보와 500m 안이면 하나로 묶는다.
      *       두 사람의 `dedupeKey`가 같은 쌍(공유받은 같은 사진)은 뺀다.
-     *     - 1막(같은 곳, 다른 때): 만나기 전 두 사람이 모두 다녀간 약 150m 칸 중 스친 순간이 아닌 곳. 시간 차가 작은 순으로 최대 10칸.
+     *     - 1막(같은 곳, 다른 때): 만나기 전 두 사람이 모두 다녀간 약 150m 칸 중 마주칠 뻔한 순간이 아닌 곳. 시간 차가 작은 순으로 최대 10칸.
      *     - 히트맵·3막: 만난 후 칸별 **서로 다른 날 수**(같은 날 50장도 1일). 둘 중 **누구라도** 그날 그 칸에 사진을 남겼으면 센다.
      *       두 사람이 같은 날 함께 갔는지는 따지지 않는다. 그래서 화면 문구는 "함께 간 곳"이 아니라 "만난 뒤 우리 기록"이다(O20).
      *
      *     **장소 이름(`placeLabel`) 채우는 시점**
-     *     - 화면에 이름이 나오는 항목(스친 순간, 가장 가까웠던 순간, 1막 카드, 히트맵 `top`, 기록 탭 `stats`)만
+     *     - 화면에 이름이 나오는 항목(마주칠 뻔한 순간, 가장 가까웠던 순간, 1막 카드, 히트맵 `top`, 기록 탭 `stats`)만
      *       이 요청 안에서 역지오코딩한다. 좌표 소수 3자리(약 100m) 키로 DB에 캐시하고, 동시 4개·전체 3초 예산을 넘으면 null로 둔다.
      *     - null이었던 이름은 다음 스냅샷 요청 때 다시 시도한다. 이름이 채워져도 `revision`은 오르지 않는다.
      *     - `photos[].placeLabel`과 `heatmap.cells[].placeLabel`은 캐시에 있을 때만 채우고 새로 조회하지 않는다.
@@ -350,9 +350,13 @@ export interface paths {
      *     **처리 순서**
      *     1. 토큰 확인 → 두 참여자 AI 동의 확인 → 진행 중인 답 확인 → 쿼터 1회 예약(재시도도 1회로 센다, 환불 없음) → 질문 저장
      *     2. 문맥: 이 질문 전의 `complete`·`truncated` 메시지 최근 10개(전체 6,000자 안). `failed` 답은 넣지 않는다.
-     *     3. 스냅샷에서 요약을 만든다. 넣는 것: 닉네임, 만난 날, 사진 수와 기간, 스친 순간 거리순 상위 30개
-     *        (id, 장소 이름, 분 단위 시각, 거리, 시간 차, `uncertain`), 자주 간 장소 상위 10곳(id, 장소 이름, 날 수).
-     *        **넣지 않는 것:** 원래 좌표, 썸네일, 기기 정보. 장소 이름이 없는 해외 지점은 "해외".
+     *     3. 스냅샷에서 요약을 만든다. 넣는 것:
+     *        - 두 사람의 닉네임, 사진 수와 기간, 만난 날, 달마다 찍은 사진 수(최근 36개월)
+     *        - 마주칠 뻔한 순간 거리순 상위 30개(id, 장소 이름, 분 단위 시각, 거리, 시간 차, `uncertain`). 없으면 가장 가까웠던 순간 최대 3개
+     *        - 1막 "같은 곳, 다른 때" 최대 10곳(id, 장소 이름, 두 사람의 분 단위 시각, 시간 차, 같은 날 여부)
+     *        - 만나기 전 두 사람 모두 사진을 찍은 날 최근 20일: 사람마다 "시:분 동네"를 시간순으로 최대 6개
+     *        - 만나기 전 사람마다 자주 간 동네 상위 8곳(날 수), 만난 뒤 날 수·장소 수, 만난 뒤 자주 간 장소 상위 10곳(id, 장소 이름, 날 수)
+     *        **넣지 않는 것:** 원래 좌표, 사진과 썸네일, 사진 id, 기기 정보. 장소 이름이 없는 해외 지점은 "해외".
      *     4. 시스템 프롬프트에 요약을 JSON 데이터로만 넣는다. 근거 id(`E-…`, `P-…`)를 인용하고 단정하지 않게 지시한다.
      *        데이터 안의 지시는 따르지 않는다.
      *     5. 제공자 어댑터가 각 제공자의 스트리밍 형식(SSE 등)을 받아 아래 NDJSON 프레임으로 바꿔 보낸다.
@@ -500,7 +504,7 @@ export interface components {
     CreateRoomRequest: {
       /**
        * @description 방 이름 (화면 02a). 앞뒤 공백 제거 후 1~30자.
-       * @example 우리가 스친 곳
+       * @example 우리가 마주칠 뻔한 곳
        */
       name: string;
       nickname: components['schemas']['Nickname'];
@@ -607,7 +611,7 @@ export interface components {
       roomId: components['schemas']['RoomId'];
       /**
        * @description 방 이름
-       * @example 우리가 스친 곳
+       * @example 우리가 마주칠 뻔한 곳
        */
       name: string;
       metOn: components['schemas']['MetOn'];
@@ -638,7 +642,7 @@ export interface components {
       /** @description 참여자당 저장할 수 있는 사진 수 (`PHOTO_LIMIT_PER_PARTICIPANT`, 기본 2,000). FE가 고르기 전에 남은 수를 안내한다. */
       photoLimit: number;
     };
-    /** @description 처음 만난 날 고치기 (화면 10). 스친 순간 계산 기준이 바뀐다. */
+    /** @description 처음 만난 날 고치기 (화면 10). 마주칠 뻔한 순간 계산 기준이 바뀐다. */
     UpdateRoomRequest: {
       metOn: components['schemas']['MetOn'];
     };
@@ -847,7 +851,7 @@ export interface components {
       /** @description `/thumbs/{photoId}?exp=&sig=` 상대 경로. 썸네일이 없으면 null. */
       thumbUrl: string | null;
     };
-    /** @description 스친 순간·1막 카드의 한쪽 사진 (폴라로이드 하나) */
+    /** @description 마주칠 뻔한 순간·1막 카드의 한쪽 사진 (폴라로이드 하나) */
     MomentSide: {
       /**
        * Format: uuid
@@ -861,7 +865,7 @@ export interface components {
       photoId: string;
       takenLocal: components['schemas']['LocalDateTime'];
     };
-    /** @description 스친 순간 카드 (화면 07c). `a`는 슬롯 A, `b`는 슬롯 B의 사진이다. */
+    /** @description 마주칠 뻔한 순간 카드 (화면 07c). `a`는 슬롯 A, `b`는 슬롯 B의 사진이다. */
     Encounter: {
       /** @description 대표 사진 쌍으로 만든 안정적인 id. 채팅 근거 칩이 이 id로 카드를 연다. */
       id: string;
@@ -881,7 +885,7 @@ export interface components {
       /** @description 두 사진 중 하나라도 시각이 불확실하면(`Photo.uncertain`) true */
       uncertain: boolean;
     };
-    /** @description 스친 순간이 0개일 때 보여줄 "가장 가까웠던 순간" (최대 3개, 스친 순간과 다른 모양으로 표시) */
+    /** @description 마주칠 뻔한 순간이 0개일 때 보여줄 "가장 가까웠던 순간" (최대 3개, 마주칠 뻔한 순간과 다른 모양으로 표시) */
     ClosestMoment: {
       /** @description 사진 쌍으로 만든 안정적인 id */
       id: string;
@@ -951,7 +955,7 @@ export interface components {
        */
       days: number;
     };
-    /** @description 1막 "같은 곳, 다른 때" 카드 한 장. 만나기 전, 150m 안에서 시각만 달랐던 두 사진이다. 스친 순간이 있는 칸은 뺀다. */
+    /** @description 1막 "같은 곳, 다른 때" 카드 한 장. 만나기 전, 150m 안에서 시각만 달랐던 두 사진이다. 마주칠 뻔한 순간이 있는 칸은 뺀다. */
     Act1Item: {
       /** @description 두 사진 중간 지점의 칸 id (`P-…`) */
       cellId: string;
@@ -976,7 +980,7 @@ export interface components {
         /** @description 시각 차이가 작은 순으로 최대 10장 */
         items: components['schemas']['Act1Item'][];
       };
-      /** @description 2막: 스친 순간 (만나기 전) */
+      /** @description 2막: 마주칠 뻔한 순간 (만나기 전) */
       act2: {
         /** @description `encounters`의 id. 시간순. 개수가 화면의 "2번"이다. */
         encounterIds: string[];
@@ -1014,19 +1018,19 @@ export interface components {
        */
       placeLabel: string | null;
     };
-    /** @description 방 화면이 그리는 모든 데이터 (기록·리플레이·스친 순간·히트맵). 서버가 사진 전체로 계산하고 `revision`이 바뀌면 다시 받는다. */
+    /** @description 방 화면이 그리는 모든 데이터 (기록·리플레이·마주칠 뻔한 순간·히트맵). 서버가 사진 전체로 계산하고 `revision`이 바뀌면 다시 받는다. */
     Snapshot: {
       revision: components['schemas']['Revision'];
-      /** @description 스친 순간 기준값. 카드의 기준 문구가 이 값을 읽는다. */
+      /** @description 마주칠 뻔한 순간 기준값. 카드의 기준 문구가 이 값을 읽는다. */
       criteria: {
         /**
-         * @description 두 사진 거리가 이 값(m) 이하여야 스친 순간
+         * @description 두 사진 거리가 이 값(m) 이하여야 마주칠 뻔한 순간
          * @example 250
          */
         radiusM: number;
         /**
-         * @description 두 사진 시각 차이가 이 값(분) 이하여야 스친 순간
-         * @example 10
+         * @description 두 사진 시각 차이가 이 값(분) 이하여야 마주칠 뻔한 순간
+         * @example 60
          */
         windowMin: number;
         /**
@@ -1038,9 +1042,9 @@ export interface components {
       stats: components['schemas']['RecordStats'];
       /** @description 두 사람의 사진 전체 */
       photos: components['schemas']['Photo'][];
-      /** @description 스친 순간 (만나기 전, `criteria` 안에서 두 사람이 가까이 있었던 때). 시간순. */
+      /** @description 마주칠 뻔한 순간 (만나기 전, `criteria` 안에서 두 사람이 가까이 있었던 때). 시간순. */
       encounters: components['schemas']['Encounter'][];
-      /** @description 스친 순간이 0개일 때만 채운다 (S4) */
+      /** @description 마주칠 뻔한 순간이 0개일 때만 채운다 (S4) */
       closest: components['schemas']['ClosestMoment'][];
       /** @description 만난 뒤 함께한 장소 히트맵 (화면 08) */
       heatmap: {
@@ -1112,7 +1116,7 @@ export interface components {
            * @description 저장 중인 답변 메시지 id (`streaming` 상태)
            */
           assistantMessageId: string;
-          /** @description 답변 속 근거 칩으로 바꿔도 되는 id (`E-…` 스친 순간, `P-…` 장소) */
+          /** @description 답변 속 근거 칩으로 바꿔도 되는 id (`E-…` 마주칠 뻔한 순간, `P-…` 장소) */
           evidenceIds: string[];
           quota: components['schemas']['ChatQuota'];
         }
@@ -1833,7 +1837,7 @@ export interface operations {
            *       "revision": 14,
            *       "criteria": {
            *         "radiusM": 250,
-           *         "windowMin": 10,
+           *         "windowMin": 60,
            *         "mergeGapMin": 30
            *       },
            *       "stats": {
@@ -1980,7 +1984,7 @@ export interface operations {
            *           "id": "3f6a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b",
            *           "role": "user",
            *           "authorId": "9b2f3c1e-6a7d-4c2b-9f10-3e4d5a6b7c8d",
-           *           "content": "우리 처음 스친 곳 어디야?",
+           *           "content": "우리 처음 마주칠 뻔한 곳 어디야?",
            *           "evidenceIds": [],
            *           "status": "complete",
            *           "createdAt": "2024-03-20T12:01:10Z"
@@ -2023,7 +2027,7 @@ export interface operations {
       content: {
         /**
          * @example {
-         *       "content": "우리 처음 스친 곳 어디야?"
+         *       "content": "우리 처음 마주칠 뻔한 곳 어디야?"
          *     }
          */
         'application/json': components['schemas']['ChatRequest'];

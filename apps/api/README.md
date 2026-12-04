@@ -1,6 +1,6 @@
 # api
 
-we-here의 NestJS 12 API 서버입니다. 방, 사진, 스냅샷(스친 순간·히트맵), AI 채팅을 맡습니다. web은 `/api/v1/*` 프록시를 거쳐 이 서버하고만 통신합니다.
+we-here의 NestJS 12 API 서버입니다. 방, 사진, 스냅샷(마주칠 뻔한 순간·히트맵), AI 채팅을 맡습니다. web은 `/api/v1/*` 프록시를 거쳐 이 서버하고만 통신합니다.
 
 이 문서의 명령은 모두 **저장소 루트**에서 실행합니다.
 
@@ -58,7 +58,7 @@ API를 직접 호출해 보려면 [Swagger로 API 써 보기](#swagger로-api-�
 
 ### 두 사람으로 테스트하기
 
-방에는 두 사람이 있고, 스친 순간과 AI 채팅은 두 사람이 모두 있어야 나옵니다. Swagger에서는 토큰을 바꿔 끼우면서 두 사람 역할을 합니다.
+방에는 두 사람이 있고, 마주칠 뻔한 순간과 AI 채팅은 두 사람이 모두 있어야 나옵니다. Swagger에서는 토큰을 바꿔 끼우면서 두 사람 역할을 합니다.
 
 1. A(방을 만든 사람)의 토큰으로 Authorize 합니다.
 2. `GET /rooms/{roomId}/invite`에 `roomId`와 `X-Invite-Secret`(`inviteSecret` 값)을 넣어 초대 미리보기를 확인합니다.
@@ -96,7 +96,7 @@ curl -s -X POST $B/rooms/$RID/photos -H "X-Participant-Token: $TA" \
 curl -s -X POST $B/rooms/$RID/photos -H "X-Participant-Token: $TB" \
   -F "meta=[{\"clientIndex\":0,\"dedupeKey\":\"$(printf '2%.0s' {1..64})\",\"lat\":37.5450,\"lng\":127.0562,\"dateTimeOriginal\":\"2022:04:09 15:15:40\"}];type=application/json"
 
-# 4. 스냅샷: encounters에 스친 순간이 하나 생긴다
+# 4. 스냅샷: encounters에 마주칠 뻔한 순간이 하나 생긴다
 curl -s $B/rooms/$RID/snapshot -H "X-Participant-Token: $TA" | jq '.encounters'
 
 # 5. 두 사람 모두 AI 동의 후 채팅 (한 줄씩 스트리밍)
@@ -105,7 +105,7 @@ for T in $TA $TB; do
     -H 'content-type: application/json' -d '{"aiConsent":true}'; echo
 done
 curl -s -N -X POST $B/rooms/$RID/chat -H "X-Participant-Token: $TA" \
-  -H 'content-type: application/json' -d '{"content":"우리 언제 스쳤어?"}'
+  -H 'content-type: application/json' -d '{"content":"우리 언제 마주칠 뻔했어?"}'
 
 # 6. B도 같은 대화 기록을 본다
 curl -s $B/rooms/$RID/chat/messages -H "X-Participant-Token: $TB" | jq '.messages[].content'
@@ -193,6 +193,7 @@ pnpm --filter api test:e2e
 | `LLM_PROVIDER` | (없음) | `fake` 또는 `openai-compatible`. 비워 두면 서버는 뜨지만 채팅이 503 `server_misconfigured`를 줍니다 |
 | `LLM_MODEL`, `LLM_API_KEY` | | `openai-compatible`일 때 필수 |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI 호환 엔드포인트 주소 |
+| `LLM_REASONING_EFFORT` | (없음) | 설정하면 `reasoning_effort`로 보냅니다. 생각하는 모델(Gemini 3.x 등)은 숨은 추론에 출력 한도를 써서 답이 잘리므로 `minimal`을 권합니다 (`none`은 모델에 따라 400으로 거부됩니다) |
 | `LLM_FIRST_TOKEN_TIMEOUT_MS` | `30000` | 첫 응답까지 기다리는 시간 |
 | `LLM_IDLE_TIMEOUT_MS` | `15000` | 응답 조각 사이에 기다리는 시간 |
 | `LLM_FAKE_SCENARIO` | `ok` | `fake` 전용. `ok`, `length`, `mid_error`, `empty`, `rate_limited`, `error` 중 하나로 상황을 흉내 냅니다 |

@@ -6,6 +6,7 @@ import {
   evidenceIdsOf,
   fitHistory,
   parseHistoryQuery,
+  chatLabelPoints,
   toChatSummary,
 } from './chat.js';
 import type { LocalDate, LocalDateTime, ParticipantId, PhotoId, Slot } from './domain.js';
@@ -65,8 +66,11 @@ describe('toChatSummary', () => {
   const summary = toChatSummary({ nicknames: ['서연', '도윤'], metOn: MET_ON, photos, analysis, labels });
 
   it('names encounters and places by id, place, minute and distance', () => {
-    expect(summary).toEqual({
-      people: ['서연', '도윤'],
+    expect(summary).toMatchObject({
+      people: [
+        { key: 'a', name: '서연', photoCount: 2, from: '2022-04-09', to: '2024-03-10' },
+        { key: 'b', name: '도윤', photoCount: 1, from: '2022-04-09', to: '2022-04-09' },
+      ],
       metOn: MET_ON,
       photos: { count: 3, from: '2022-04-09', to: '2024-03-10' },
       encounters: [
@@ -82,6 +86,28 @@ describe('toChatSummary', () => {
       places: [{ id: analysis.heatmap.top[0].cellId, place: null, days: 1 }],
     });
     expect(evidenceIdsOf(summary)).toEqual([analysis.encounters[0].id, analysis.heatmap.top[0].cellId]);
+  });
+
+  it('adds the shared days, favorites, months and after-meeting counts', () => {
+    expect(summary.sameDays).toEqual([
+      { date: '2022-04-09', a: ['15:12 이름 없는 곳'], b: ['15:20 이름 없는 곳'] },
+    ]);
+    expect(summary.favoritesBeforeMet).toEqual({
+      a: [{ place: null, days: 1 }],
+      b: [{ place: null, days: 1 }],
+    });
+    expect(summary.months).toEqual([
+      { month: '2022-04', a: 1, b: 1 },
+      { month: '2024-03', a: 1, b: 0 },
+    ]);
+    expect(summary.afterMet).toEqual({ from: MET_ON, dayCount: 1, placeCount: 1 });
+    expect(summary.closest).toEqual([]);
+  });
+
+  it('asks to name the shared days and favorites, each spot once', () => {
+    const points = chatLabelPoints(photos, MET_ON);
+    expect(new Set(points.map(labelKey)).size).toBe(points.length);
+    expect(points.map(labelKey)).toEqual(expect.arrayContaining([labelKey(photos[0]), labelKey(photos[1])]));
   });
 
   it('carries no coordinates, thumbnails or photo ids into the prompt', () => {
@@ -133,7 +159,19 @@ describe('fitHistory', () => {
 describe('buildPrompt', () => {
   it('puts the history before the question and the rules before the data', () => {
     const p = buildPrompt(
-      { people: [], metOn: MET_ON, photos: { count: 0, from: null, to: null }, encounters: [], places: [] },
+      {
+        people: [],
+        metOn: MET_ON,
+        photos: { count: 0, from: null, to: null },
+        encounters: [],
+        closest: [],
+        samePlaces: [],
+        sameDays: [],
+        favoritesBeforeMet: { a: [], b: [] },
+        months: [],
+        afterMet: { from: MET_ON, dayCount: 0, placeCount: 0 },
+        places: [],
+      },
       [{ role: 'user', content: '전에' }, { role: 'assistant', content: '답' }],
       '지금',
     );
