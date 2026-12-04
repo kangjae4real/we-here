@@ -47,6 +47,11 @@ export interface LlmSettings {
   model: string;
   apiKey: string;
   baseUrl: string;
+  /**
+   * Sent as `reasoning_effort` when set. Thinking models (Gemini 3.x, OpenAI o-series) count
+   * their hidden reasoning against `max_tokens`, so without it a short cap cuts answers off.
+   */
+  reasoningEffort: string;
   fake: { scenario: FakeScenario; delayMs: number };
 }
 
@@ -80,7 +85,7 @@ function fakeLlm({ fake }: LlmSettings): LlmProvider {
       const cite = /[EP]-[a-z0-9]+/.exec(req.system.split('DATA:')[1] ?? '');
       const chunks = [
         '기록을 보니 ',
-        '둘이 스쳤던 것 같아. ',
+        '둘이 마주칠 뻔했던 것 같아. ',
         cite ? `[${cite[0]}]` : '아직 근거가 부족해.',
       ];
       for (const [i, delta] of chunks.entries()) {
@@ -139,19 +144,22 @@ function openAiCompatible(s: LlmSettings): LlmProvider {
           model: s.model,
           stream: true,
           max_tokens: req.maxTokens,
+          ...(s.reasoningEffort && { reasoning_effort: s.reasoningEffort }),
           messages: [{ role: 'system', content: req.system }, ...req.messages],
         }),
       }).catch(fail);
+      // The provider's reason, for the log only (users see the error code).
+      const reason = async () => (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
       if (res.status === 429) {
         const wait = Number(res.headers.get('retry-after'));
         throw new LlmError(
           'upstream_rate_limited',
-          'provider 429',
+          `provider 429 ${await reason()}`,
           Number.isInteger(wait) && wait > 0 ? wait : undefined,
         );
       }
       if (!res.ok || !res.body) {
-        throw new LlmError('upstream_error', `provider HTTP ${res.status}`);
+        throw new LlmError('upstream_error', `provider HTTP ${res.status} ${await reason()}`);
       }
       try {
         for await (const data of sseData(res.body)) {

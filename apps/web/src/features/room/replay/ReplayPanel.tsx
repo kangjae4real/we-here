@@ -48,7 +48,7 @@ export function ReplayPanel({
         <div className="mt-6 md:mt-[120px]">
           <EmptyBlock
             icon={<SparkleIcon size={24} strokeWidth={2} />}
-            title="아쉽게 스친 순간은 없었어"
+            title="아쉽게 마주칠 뻔한 순간은 없었어"
             desc={`대신 같은 곳에 다른 날 있었던 기록이 ${room.samePlaceCount}개야`}
           >
             <Button
@@ -84,13 +84,13 @@ export function ReplayPanel({
       )}
       <div className="hidden md:block">
         <p className="mt-6 mb-2 text-[14px] font-semibold text-sub">
-          ② 스친 순간
+          ② 마주칠 뻔한 순간
         </p>
         <MomentList room={room} replay={replay} />
       </div>
       {!replay.moment && (
         <p className="mt-4 text-center text-[13px] font-medium text-sub">
-          재생을 누르면 첫 스친 순간까지 가
+          재생을 누르면 첫 마주칠 뻔한 순간까지 가
         </p>
       )}
     </>
@@ -112,7 +112,7 @@ function ChapterList({
     },
     {
       n: 2 as const,
-      title: "스친 순간",
+      title: "마주칠 뻔한 순간",
       value: `${room.moments.length}번`,
       tone: "butter" as const,
       go: () => replay.openMoment(0),
@@ -153,7 +153,7 @@ function ChapterList({
   );
 }
 
-/** Desktop list of 스친 순간; the active one is butter. */
+/** Desktop list of 마주칠 뻔한 순간; the active one is butter. */
 function MomentList({ room, replay }: Props) {
   return (
     <div className="flex flex-col gap-2">
@@ -224,7 +224,7 @@ export function CollapsedReplay({ room, replay }: Props) {
   );
 }
 
-/** Dark chip over the map: "가까워지는 중…" / "반짝! 스친 순간 발견". */
+/** Dark chip over the map: "가까워지는 중…" / "반짝! 마주칠 뻔한 순간 발견". */
 export function MomentChip({ room, replay }: Props) {
   const m = replay.moment;
   const phase = m && m.phase !== "on" ? m.phase : null;
@@ -256,7 +256,7 @@ export function MomentChip({ room, replay }: Props) {
               >
                 {phase === "approach"
                   ? `${room.moments[m.index]?.date.slice(0, 10)} · 가까워지는 중…`
-                  : "반짝! 스친 순간 발견"}
+                  : "반짝! 마주칠 뻔한 순간 발견"}
               </motion.span>
             </AnimatePresence>
           </motion.div>

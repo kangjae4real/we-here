@@ -61,6 +61,28 @@ export const quantize = (k: number) => 2 ** Math.round(Math.log2(k));
 const PAD = 40;
 
 /** Where the camera should be for this scene, centered in the part of the map the floating UI leaves free. */
+/** Months of photos the replay camera keeps in view behind the scan. */
+const FOLLOW_MONTHS = 6;
+
+const monthsBefore = (ym: string, n: number) => {
+  const [y, m] = ym.split("-").map(Number);
+  const i = y * 12 + m - 1 - n;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+};
+
+/**
+ * What the overview frames. During a replay scan: the photos of the last few months up
+ * to `follow`, so the camera trails the newest ones; failing that, everything shown so
+ * far; failing that (nothing taken yet), the whole room.
+ */
+function cameraPoints(room: Room, follow: string | null) {
+  if (!follow) return room.points;
+  const from = monthsBefore(follow, FOLLOW_MONTHS);
+  const shown = room.points.filter((p) => p.month <= follow);
+  const recent = shown.filter((p) => p.month > from);
+  return recent.length ? recent : shown.length ? shown : room.points;
+}
+
 export function frame(
   room: Room,
   scene: MapScene,
@@ -104,7 +126,7 @@ export function frame(
       Math.min(fw, fh) /
       ((mobile ? 2000 : 2750) * unitsPerMeter(scene.focus.lat));
   } else {
-    const pts = room.points.map(toWorld);
+    const pts = cameraPoints(room, scene.follow).map(toWorld);
     if (scene.dots === "none" || pts.length === 0) {
       c = ORIGIN;
       k = 2 ** (mobile ? -4.6 : -3.4);

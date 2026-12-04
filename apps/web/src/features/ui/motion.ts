@@ -1,9 +1,11 @@
-import {
-  type TargetAndTransition,
-  type Transition,
-  useReducedMotion,
-  type Variants,
-} from "motion/react";
+import type { TargetAndTransition, Transition, Variants } from "motion/react";
+
+/**
+ * Product decision: the app plays every animation even when the OS asks to reduce
+ * motion, because the replay's movement is the experience. Use this instead of
+ * motion's `useReducedMotion` so the choice stays in one place.
+ */
+export const useReducedMotion = (): boolean => false;
 
 type Loop = {
   animate: TargetAndTransition;
@@ -106,8 +108,8 @@ export const fly = (side: "l" | "r") =>
 export const camera: Transition = { duration: 0.9, ease: easeOutCubic };
 
 /**
- * MotionConfig's reducedMotion only stops transforms; infinite opacity and
- * dash loops (blink, twinkle, march) must be dropped by hand (WCAG 2.2.2).
+ * Infinite opacity and dash loops (blink, twinkle, march), dropped when
+ * `useReducedMotion` says so.
  * Usage: `const loop = useLoop(); <motion.path {...loop(twinkle())} />`.
  */
 export function useLoop() {

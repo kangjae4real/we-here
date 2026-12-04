@@ -2,7 +2,6 @@
 
 import {
   ArrowRightIcon,
-  CopyIcon,
   HourglassIcon,
   RotateCwIcon,
   SendIcon,
@@ -10,11 +9,11 @@ import {
   SparklesIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, Chip, TextField } from "@/features/ui/controls";
 import { Name } from "@/features/ui/marks";
-import { blink, press, spring } from "@/features/ui/motion";
+import { blink, press, spring, useReducedMotion } from "@/features/ui/motion";
 import { cn } from "@/lib/utils";
 import type { Chat } from "../contract";
 import {
@@ -30,8 +29,6 @@ const ICON = { size: 14, strokeWidth: 2 } as const;
 // Stretches a pill's hit area to 44px tall without changing how it looks.
 const HIT = "relative after:absolute after:inset-x-0";
 const SOFT = { a: "bg-a-soft", b: "bg-b-soft" } as const;
-const REQUEST =
-  "우리 방 채팅 탭에서 'AI에게 묻기 켜기' 눌러줄래? 둘 다 켜야 우리 기록에 대해 AI한테 물어볼 수 있어";
 const enter = {
   initial: { opacity: 0, y: 16, scale: 0.96 },
   animate: { opacity: 1, y: 0, scale: 1 },
@@ -51,6 +48,11 @@ export function ChatPanel({
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [allowing, setAllowing] = useState(false);
+  // A suggestion tapped before both people turned the AI on: sent as soon as they have.
+  const [pending, setPending] = useState<string | null>(null);
+  // Bumped on each such tap to replay the consent card's attention shake.
+  const [nudge, setNudge] = useState(0);
+  const consentRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const off = chat.limited !== null || chat.consent !== null;
@@ -71,19 +73,42 @@ export function ChatPanel({
     });
   }, [chat.messages.length, last?.text, last?.streaming]);
 
-  async function allow() {
-    setAllowing(true);
-    if (!(await chat.allowAi())) setNotice({ text: "못 켰어. 다시 해볼래?" });
-    setAllowing(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fire once when the last consent lands
+  useEffect(() => {
+    if (!pending || chat.typing || chat.limited) return;
+    if (chat.consent === "partner") {
+      setNotice({
+        text: `${them?.nickname ?? "상대"}도 AI에게 묻기를 켜면 바로 물어볼게`,
+      });
+      return;
+    }
+    if (chat.consent) return;
+    setPending(null);
+    chat.ask(pending);
+  }, [pending, chat.consent, chat.typing, chat.limited]);
+
+  /**
+   * Suggestion chips send right away. Before consent they point at the consent card (never
+   * turn it on for the user) and keep the question, sent once both have turned it on.
+   */
+  function suggest(q: string) {
+    if (!chat.consent) return chat.ask(q);
+    setPending(q);
+    if (chat.consent !== "me") return;
+    setNudge((n) => n + 1);
+    consentRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+    setNotice({ text: "아래에서 'AI에게 묻기 켜기'를 누르면 바로 물어볼게" });
   }
 
-  async function copyRequest() {
-    try {
-      await navigator.clipboard.writeText(REQUEST);
-      setNotice({ text: "부탁 문구를 복사했어. 상대에게 보내줘" });
-    } catch {
-      setNotice({ text: "복사가 안 됐어. 다시 해볼래?" });
-    }
+  async function allow() {
+    setAllowing(true);
+    const ok = await chat.allowAi();
+    if (!ok) setNotice({ text: "못 켰어. 다시 해볼래?" });
+    setAllowing(false);
+    return ok;
   }
 
   return (
@@ -103,8 +128,8 @@ export function ChatPanel({
           {suggestedQuestions.map((q) => (
             <Chip
               key={q}
-              disabled={busy}
-              onClick={() => chat.ask(q)}
+              disabled={chat.typing || chat.limited !== null || allowing}
+              onClick={() => suggest(q)}
               className={cn(
                 HIT,
                 "after:-inset-y-1 disabled:pointer-events-none disabled:opacity-60",
@@ -144,16 +169,27 @@ export function ChatPanel({
 
       {chat.consent === "me" ? (
         <motion.div
+          key={`consent-${nudge}`}
+          ref={consentRef}
           {...enter}
-          className="mb-3 rounded-[16px] bg-butter-soft p-4"
+          animate={
+            nudge
+              ? { opacity: 1, y: 0, scale: 1, x: [0, -8, 8, -6, 6, -3, 0] }
+              : enter.animate
+          }
+          transition={nudge ? { x: { duration: 0.5 } } : enter.transition}
+          className={cn(
+            "mb-3 rounded-[16px] bg-butter-soft p-4 transition-shadow",
+            nudge > 0 && "ring-2 ring-butter-press",
+          )}
         >
           <p className="flex items-center gap-1.5 text-[15px] font-bold">
             <SparklesIcon size={18} strokeWidth={2} className="shrink-0" />둘 다
             켜야 AI에게 물어볼 수 있어
           </p>
           <p className="mt-1 text-[13px] leading-normal font-medium text-sub">
-            장소 이름, 날짜, 거리 요약이 AI 제공자에게 전송돼. 사진과 정확한
-            좌표는 보내지 않아
+            동네 이름, 날짜와 시각, 거리 요약이 AI 제공자에게 전송돼. 사진과
+            정확한 좌표는 보내지 않아
           </p>
           <Button
             size="md"
@@ -178,15 +214,6 @@ export function ChatPanel({
               ? `${them.nickname}도 AI에게 묻기를 켜면 물어볼 수 있어`
               : "상대가 들어와서 AI에게 묻기를 켜면 물어볼 수 있어"}
           </p>
-          <Button
-            kind="secondary"
-            size="md"
-            className="mt-3"
-            icon={<CopyIcon size={18} strokeWidth={2} />}
-            onClick={copyRequest}
-          >
-            부탁 문구 복사
-          </Button>
         </motion.div>
       ) : (
         chat.limited && (

@@ -5,9 +5,10 @@ import type { Room } from "../model";
 
 // Design `Player`: 0.35% of the timeline every 30ms.
 const SPEED = 0.35 / 30;
-// Encounter beats, matching the map: 0.5s delay + 1.5s trail travel, then the ring pop.
+// Encounter beats, matching the map: 0.5s delay + 1.5s trail travel, then the ring pop,
+// held long enough to read "반짝! 마주칠 뻔한 순간 발견" before the card opens.
 const APPROACH_MS = 2000;
-const POP_MS = 900;
+const POP_MS = 2200;
 /** Playback starts this many months before the first moment (design: 2021.09 → 2022.04). */
 const LEAD_MONTHS = 7;
 
@@ -32,6 +33,11 @@ export function timeline(room: Room) {
       const i = monthAt(pct);
       return `${Math.floor(i / 12)}년 ${(i % 12) + 1}월`;
     },
+    /** "2022-04", the month a photo's `month` compares against. */
+    ym: (pct: number) => {
+      const i = monthAt(pct);
+      return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+    },
     /** "22.04" */
     short: (pct: number) => {
       const i = monthAt(pct);
@@ -53,6 +59,7 @@ export function useReplay(room: Room): Replay {
   const pos = useMotionValue(start);
   const [playing, setPlaying] = useState(false);
   const [moment, setMoment] = useState<ActiveMoment | null>(null);
+  const [exploring, setExploring] = useState(false);
   // The stop we are parked on, so resuming doesn't re-fire it but landing on a stop does.
   const lastHit = useRef<number | null>(null);
   const move = (p: number) => {
@@ -108,6 +115,7 @@ export function useReplay(room: Room): Replay {
 
   const openMoment = (index: number) => {
     if (stops[index] == null) return;
+    setExploring(false);
     lastHit.current = index;
     setPlaying(false);
     move(stops[index]);
@@ -129,11 +137,13 @@ export function useReplay(room: Room): Replay {
         move(start);
       }
       setMoment(null);
+      setExploring(false);
       setPlaying(true);
     },
     seek: (p) => {
       lastHit.current = null;
       setMoment(null);
+      setExploring(false);
       move(clamp(p));
     },
     openMoment,
@@ -145,6 +155,14 @@ export function useReplay(room: Room): Replay {
       setMoment(null);
       move(start);
     },
-    closeMoment: () => setMoment(null),
+    closeMoment: () => {
+      setMoment(null);
+      setExploring(false);
+    },
+    exploreHere: () => {
+      setMoment(null);
+      setExploring(true);
+    },
+    exploring,
   };
 }

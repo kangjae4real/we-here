@@ -194,7 +194,7 @@ export function sparklePath(x: number, y: number, r: number) {
   return `M ${x} ${y - r} Q ${x + k} ${y - k} ${x + r} ${y} Q ${x + k} ${y + k} ${x} ${y + r} Q ${x - k} ${y + k} ${x - r} ${y} Q ${x - k} ${y - k} ${x} ${y - r} Z`;
 }
 
-/** Three twinkling sparkles: the "스친 순간" signature. */
+/** Three twinkling sparkles: the "마주칠 뻔한 순간" signature. */
 export function Sparkles({ className }: { className?: string }) {
   const loop = useLoop();
   return (

@@ -69,7 +69,7 @@ describe('toSnapshot', () => {
     const validate = validatorFor(snapshotSchema);
     expect(validate(s), JSON.stringify(validate.errors)).toBe(true);
     expect(s.revision).toBe(7);
-    expect(s.criteria).toEqual({ radiusM: 250, windowMin: 10, mergeGapMin: 30 });
+    expect(s.criteria).toEqual({ radiusM: 250, windowMin: 60, mergeGapMin: 30 });
   });
 
   it('puts slot A on side a, keys sides by participant and lists act 2 by encounter id', () => {

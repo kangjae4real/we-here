@@ -68,7 +68,7 @@ export interface Analysis {
   labelPoints: LatLng[];
 }
 
-export const CRITERIA = { radiusM: 250, windowMin: 10, mergeGapMin: 30 } as const;
+export const CRITERIA = { radiusM: 250, windowMin: 60, mergeGapMin: 30 } as const;
 
 const MINUTE_MS = 60_000;
 const RADIUS_M = CRITERIA.radiusM;

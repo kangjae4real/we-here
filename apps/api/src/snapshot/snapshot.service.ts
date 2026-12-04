@@ -3,6 +3,7 @@ import { CONFIG, type Config } from '../config.js';
 import type { W } from '../contract/index.js';
 import { type Analysis, analyze } from '../core/analysis.js';
 import type { LocalDate, RoomId } from '../core/domain.js';
+import type { LatLng } from '../core/geo.js';
 import {
   analysisInput,
   type Labels,
@@ -62,12 +63,14 @@ export class SnapshotService {
     });
   }
 
+  /** `extra`: more points to name live (and cache), beyond what the screens show. */
   async analyze(
     photos: readonly RoomPhoto[],
     metOn: LocalDate,
+    extra: readonly LatLng[] = [],
   ): Promise<LabelledAnalysis> {
     const analysis = analyze(analysisInput(photos, metOn));
-    const labels = await this.labeler.label(analysis.labelPoints, [
+    const labels = await this.labeler.label([...analysis.labelPoints, ...extra], [
       ...photos,
       ...analysis.heatmap.cells.map((c) => c.center),
     ]);

@@ -10,6 +10,7 @@ import {
   type HistoryQuery,
   type HistoryTurn,
   type MessageStatus,
+  chatLabelPoints,
   toChatSummary,
 } from '../core/chat.js';
 import { asRoomId, type LocalDate, type MessageId } from '../core/domain.js';
@@ -155,7 +156,11 @@ export class ChatService {
     let first: string;
     let evidence: string[];
     try {
-      const { analysis, labels } = await this.snapshots.analyze(turn.photos, turn.metOn);
+      const { analysis, labels } = await this.snapshots.analyze(
+        turn.photos,
+        turn.metOn,
+        chatLabelPoints(turn.photos, turn.metOn),
+      );
       const summary = toChatSummary({ ...turn, analysis, labels });
       evidence = evidenceIdsOf(summary);
       const prompt = buildPrompt(summary, turn.history, question);
@@ -171,6 +176,7 @@ export class ChatService {
       first = r.value.delta;
     } catch (e) {
       ctl.abort();
+      if (e instanceof LlmError) this.logUpstream(sink.requestId, e);
       await this.save(turn.assistantMessageId, '', 'failed');
       throw e instanceof LlmError ? upstreamProblem(e) : e;
     }
@@ -293,9 +299,8 @@ export class ChatService {
       }
     } catch (e) {
       ctl.abort();
-      if (!(e instanceof LlmError)) {
-        this.logger.error(`requestId=${sink.requestId}`, e instanceof Error ? e.stack : String(e));
-      }
+      if (e instanceof LlmError) this.logUpstream(sink.requestId, e);
+      else this.logger.error(`requestId=${sink.requestId}`, e instanceof Error ? e.stack : String(e));
       await this.save(id, content, 'failed').catch(() => 0);
       sink.write({
         type: 'error',
@@ -305,6 +310,11 @@ export class ChatService {
     } finally {
       sink.end();
     }
+  }
+
+  /** The provider's own reason (quota, overload, bad request) is only in the log; users get the code. */
+  private logUpstream(requestId: string, e: LlmError) {
+    this.logger.warn(`requestId=${requestId} ${e.code}: ${e.message}`);
   }
 
   private save(

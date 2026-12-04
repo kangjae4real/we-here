@@ -59,7 +59,7 @@ function documentConfig(): Omit<OpenAPIObject, 'paths'> {
     .addTag('photos', '사진 메타데이터와 썸네일 업로드·삭제 (화면 06a~06d, S3)')
     .addTag(
       'analysis',
-      '기록, 리플레이, 스친 순간, 히트맵 데이터 (화면 05, 07~08, S1, S4)',
+      '기록, 리플레이, 마주칠 뻔한 순간, 히트맵 데이터 (화면 05, 07~08, S1, S4)',
     )
     .addTag(
       'chat',
@@ -80,7 +80,7 @@ function documentConfig(): Omit<OpenAPIObject, 'paths'> {
       title: base.info.title,
       version: base.info.version,
       summary:
-        "두 사람의 사진 위치로 '스친 순간'을 찾는 we-here의 NestJS API",
+        "두 사람의 사진 위치로 '마주칠 뻔한 순간'을 찾는 we-here의 NestJS API",
       description: base.info.description,
     },
     components: {

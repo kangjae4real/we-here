@@ -1,6 +1,5 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import type * as React from "react";
 import {
   Component,
@@ -17,6 +16,7 @@ import {
   useMap,
   useNavermaps,
 } from "react-naver-maps";
+import { useReducedMotion } from "@/features/ui/motion";
 import type { MapInset, MapScene } from "./contract";
 import {
   frame,
@@ -256,10 +256,11 @@ function NaverLayer({ room, scene, inset }: MapProps) {
   const cy = Math.round(view.c.y);
   const k = Number(view.k.toPrecision(4));
   const cramped = view.cramped;
+  const hold = scene.hold;
   useEffect(() => {
     const now = measure(map);
     if (Number.isNaN(ratio) || !(now.k > 0 && k > 0)) return;
-    if (cramped && placedAt.current === ratio) return;
+    if ((cramped || hold) && placedAt.current === ratio) return;
     const center = fromWorld({ x: cx, y: cy });
     const zoom = map.getZoom() + Math.log2(k / now.k);
     // The GL renderer starts after the map exists and doubles px per zoom level, so
@@ -274,7 +275,7 @@ function NaverLayer({ room, scene, inset }: MapProps) {
       setScale(quantize(m.k));
     }
     placedAt.current = ratio;
-  }, [map, cx, cy, k, ratio, gl, cramped, reduced]);
+  }, [map, cx, cy, k, ratio, gl, cramped, hold, reduced]);
 
   // The logo and copyright must stay visible: lift Naver's control corners out from
   // under the sheet and panel. On desktop the Legend also sits bottom-right (24px

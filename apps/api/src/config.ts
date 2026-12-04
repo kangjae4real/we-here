@@ -96,6 +96,7 @@ export function readConfig(
       model: optional('LLM_MODEL'),
       apiKey: optional('LLM_API_KEY'),
       baseUrl: optional('LLM_BASE_URL') || 'https://api.openai.com/v1',
+      reasoningEffort: optional('LLM_REASONING_EFFORT'),
       fake: {
         scenario: oneOf<FakeScenario>('LLM_FAKE_SCENARIO', FAKE_SCENARIOS, 'ok'),
         delayMs: int('LLM_FAKE_DELAY_MS', 0, 0),

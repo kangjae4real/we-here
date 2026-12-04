@@ -118,7 +118,7 @@ export function SettingsPanel({
           />
         </div>
         <p className="mt-1 text-[13px] font-medium text-sub">
-          이날 전은 '스친 순간', 후는 '만난 뒤 우리 기록'이야
+          이날 전은 '마주칠 뻔한 순간', 후는 '만난 뒤 우리 기록'이야
         </p>
       </div>
 
@@ -228,7 +228,7 @@ export function SettingsPanel({
       <ConfirmDialog
         open={confirm === "photos"}
         title="내 사진을 모두 지울까?"
-        desc={`올린 사진 ${me.photoCount}장이 지도와 스친 순간에서 빠져. 방과 채팅은 그대로야.`}
+        desc={`올린 사진 ${me.photoCount}장이 지도와 마주칠 뻔한 순간에서 빠져. 방과 채팅은 그대로야.`}
         confirm="지우기"
         danger
         onCancel={() => setConfirm(null)}

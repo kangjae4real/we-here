@@ -6,6 +6,7 @@ import {
   ImageOffIcon,
   ImagePlusIcon,
   MapPinOffIcon,
+  SearchIcon,
   SmartphoneIcon,
   TriangleAlertIcon,
 } from "lucide-react";
@@ -85,6 +86,9 @@ export function UploadFlow({
             <Pick
               who={room[room.me]?.nickname ?? ""}
               slot={room.me}
+              firstMet={room.firstMet}
+              mine={room[room.me]?.photoCount ?? 0}
+              limit={room.photoLimit}
               onPick={read}
             />
           )}
@@ -117,7 +121,9 @@ export function UploadFlow({
           {step === "result" && result && (
             <Result
               upload={result}
+              firstMet={room.firstMet}
               onHowTo={() => setStep("pick")}
+              onMore={() => setStep("pick")}
               onDone={onDone}
             />
           )}
@@ -130,20 +136,41 @@ export function UploadFlow({
   );
 }
 
+/** Grouped for display: "1,234". */
+const count = (n: number) => n.toLocaleString("ko-KR");
+
 function Pick({
   who,
   slot,
+  firstMet,
+  mine,
+  limit,
   onPick,
 }: {
   who: string;
   slot: Who;
+  /** "2024.03.02" */
+  firstMet: string;
+  /** Photos I already keep in this room. */
+  mine: number;
+  limit: number;
   onPick: (files: File[]) => void;
 }) {
+  const left = Math.max(0, limit - mine);
   return (
     <>
       <p className="mb-3 flex items-center gap-1.5 text-[14px] font-semibold text-sub">
         <Name who={slot}>{who}</Name>
         {josa(who, "으로", "로")} 올리는 중
+      </p>
+      <h2 className="text-[22px] leading-snug font-bold">
+        사진이 많을수록
+        <br />더 많이 찾아줘
+      </h2>
+      <p className="mt-2 mb-5 text-[14px] leading-normal font-medium text-sub">
+        특히 <span className="tnum font-semibold text-ink">{firstMet}</span>{" "}
+        전에 찍은 사진에서 마주칠 뻔한 순간이 나와. 여행, 맛집, 출퇴근길까지 몇
+        년 치를 한꺼번에 골라도 돼.
       </p>
       <motion.label
         {...press}
@@ -165,6 +192,11 @@ function Pick({
           <ImagePlusIcon size={28} strokeWidth={2} />
         </span>
         <span className="text-[18px] font-bold">사진 고르기</span>
+        <span className="tnum text-[13px] font-semibold text-ink/70">
+          {mine > 0
+            ? `지금 ${count(mine)}장 · ${count(left)}장 더 올릴 수 있어`
+            : `한 번에 여러 장, 최대 ${count(limit)}장까지`}
+        </span>
       </motion.label>
       <div className="mt-4 rounded-[20px] bg-muted p-4">
         <div className="flex items-start gap-3">
@@ -382,11 +414,16 @@ function Reading({
 
 function Result({
   upload,
+  firstMet,
   onHowTo,
+  onMore,
   onDone,
 }: {
   upload: UploadResult;
+  /** "2024.03.02" */
+  firstMet: string;
   onHowTo: () => void;
+  onMore: () => void;
   onDone: () => void;
 }) {
   const total =
@@ -486,8 +523,26 @@ function Result({
           </li>
         )}
       </ul>
+      <motion.div
+        variants={rise}
+        initial="hidden"
+        animate="show"
+        className="mt-6 flex gap-3 rounded-[20px] bg-muted p-4"
+      >
+        <SearchIcon size={22} strokeWidth={2} className="shrink-0" />
+        <div>
+          <p className="text-[14px] font-bold">더 올릴수록 더 많이 찾아</p>
+          <p className="mt-0.5 text-[13px] leading-normal font-medium text-sub">
+            <span className="tnum">{firstMet}</span> 전 사진이 많을수록 마주칠
+            뻔한 순간을 찾을 가능성이 커져
+          </p>
+        </div>
+      </motion.div>
       <Button onClick={onDone} className="mt-6">
         지도에서 보기
+      </Button>
+      <Button kind="secondary" onClick={onMore} className="mt-3">
+        사진 더 올리기
       </Button>
     </>
   );

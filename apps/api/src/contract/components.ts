@@ -163,7 +163,7 @@ FE는 모르는 code를 \`status\` 기준 기본 문구로 처리한다.
         description: '방 이름 (화면 02a). 앞뒤 공백 제거 후 1~30자.',
         minLength: 1,
         maxLength: 30,
-        examples: ['우리가 스친 곳'],
+        examples: ['우리가 마주칠 뻔한 곳'],
       },
       nickname: { $ref: '#/components/schemas/Nickname' },
       metOn: { $ref: '#/components/schemas/MetOn' },
@@ -331,7 +331,7 @@ A가 나간 뒤 들어오면 A(파란 원)를 받는다. 꽉 찼으면 null.
     ],
     properties: {
       roomId: { $ref: '#/components/schemas/RoomId' },
-      name: { type: 'string', description: '방 이름', examples: ['우리가 스친 곳'] },
+      name: { type: 'string', description: '방 이름', examples: ['우리가 마주칠 뻔한 곳'] },
       metOn: { $ref: '#/components/schemas/MetOn' },
       expiresAt: {
         type: 'string',
@@ -376,7 +376,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   },
   UpdateRoomRequest: {
     type: 'object',
-    description: '처음 만난 날 고치기 (화면 10). 스친 순간 계산 기준이 바뀐다.',
+    description: '처음 만난 날 고치기 (화면 10). 마주칠 뻔한 순간 계산 기준이 바뀐다.',
     required: ['metOn'],
     additionalProperties: false,
     properties: { metOn: { $ref: '#/components/schemas/MetOn' } },
@@ -689,7 +689,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   },
   MomentSide: {
     type: 'object',
-    description: '스친 순간·1막 카드의 한쪽 사진 (폴라로이드 하나)',
+    description: '마주칠 뻔한 순간·1막 카드의 한쪽 사진 (폴라로이드 하나)',
     required: ['participantId', 'photoId', 'takenLocal'],
     properties: {
       participantId: {
@@ -708,7 +708,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   Encounter: {
     type: 'object',
     description:
-      '스친 순간 카드 (화면 07c). `a`는 슬롯 A, `b`는 슬롯 B의 사진이다.',
+      '마주칠 뻔한 순간 카드 (화면 07c). `a`는 슬롯 A, `b`는 슬롯 B의 사진이다.',
     required: [
       'id',
       'a',
@@ -748,7 +748,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   ClosestMoment: {
     type: 'object',
     description:
-      '스친 순간이 0개일 때 보여줄 "가장 가까웠던 순간" (최대 3개, 스친 순간과 다른 모양으로 표시)',
+      '마주칠 뻔한 순간이 0개일 때 보여줄 "가장 가까웠던 순간" (최대 3개, 마주칠 뻔한 순간과 다른 모양으로 표시)',
     required: ['id', 'a', 'b', 'distanceM', 'gapMin', 'placeLabel'],
     properties: {
       id: {
@@ -841,7 +841,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   Act1Item: {
     type: 'object',
     description:
-      '1막 "같은 곳, 다른 때" 카드 한 장. 만나기 전, 150m 안에서 시각만 달랐던 두 사진이다. 스친 순간이 있는 칸은 뺀다.',
+      '1막 "같은 곳, 다른 때" 카드 한 장. 만나기 전, 150m 안에서 시각만 달랐던 두 사진이다. 마주칠 뻔한 순간이 있는 칸은 뺀다.',
     required: ['cellId', 'placeLabel', 'a', 'b', 'sameDay', 'gapMin'],
     properties: {
       cellId: {
@@ -889,7 +889,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       },
       act2: {
         type: 'object',
-        description: '2막: 스친 순간 (만나기 전)',
+        description: '2막: 마주칠 뻔한 순간 (만나기 전)',
         required: ['encounterIds'],
         properties: {
           encounterIds: {
@@ -954,7 +954,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   Snapshot: {
     type: 'object',
     description:
-      '방 화면이 그리는 모든 데이터 (기록·리플레이·스친 순간·히트맵). 서버가 사진 전체로 계산하고 `revision`이 바뀌면 다시 받는다.',
+      '방 화면이 그리는 모든 데이터 (기록·리플레이·마주칠 뻔한 순간·히트맵). 서버가 사진 전체로 계산하고 `revision`이 바뀌면 다시 받는다.',
     required: [
       'revision',
       'criteria',
@@ -969,18 +969,18 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       revision: { $ref: '#/components/schemas/Revision' },
       criteria: {
         type: 'object',
-        description: '스친 순간 기준값. 카드의 기준 문구가 이 값을 읽는다.',
+        description: '마주칠 뻔한 순간 기준값. 카드의 기준 문구가 이 값을 읽는다.',
         required: ['radiusM', 'windowMin', 'mergeGapMin'],
         properties: {
           radiusM: {
             type: 'integer',
-            description: '두 사진 거리가 이 값(m) 이하여야 스친 순간',
+            description: '두 사진 거리가 이 값(m) 이하여야 마주칠 뻔한 순간',
             examples: [250],
           },
           windowMin: {
             type: 'integer',
-            description: '두 사진 시각 차이가 이 값(분) 이하여야 스친 순간',
-            examples: [10],
+            description: '두 사진 시각 차이가 이 값(분) 이하여야 마주칠 뻔한 순간',
+            examples: [60],
           },
           mergeGapMin: {
             type: 'integer',
@@ -998,13 +998,13 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       encounters: {
         type: 'array',
         description:
-          '스친 순간 (만나기 전, `criteria` 안에서 두 사람이 가까이 있었던 때). 시간순.',
+          '마주칠 뻔한 순간 (만나기 전, `criteria` 안에서 두 사람이 가까이 있었던 때). 시간순.',
         items: { $ref: '#/components/schemas/Encounter' },
       },
       closest: {
         type: 'array',
         maxItems: 3,
-        description: '스친 순간이 0개일 때만 채운다 (S4)',
+        description: '마주칠 뻔한 순간이 0개일 때만 채운다 (S4)',
         items: { $ref: '#/components/schemas/ClosestMoment' },
       },
       heatmap: {
@@ -1142,7 +1142,7 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
           evidenceIds: {
             type: 'array',
             description:
-              '답변 속 근거 칩으로 바꿔도 되는 id (`E-…` 스친 순간, `P-…` 장소)',
+              '답변 속 근거 칩으로 바꿔도 되는 id (`E-…` 마주칠 뻔한 순간, `P-…` 장소)',
             items: { type: 'string' },
           },
           quota: { $ref: '#/components/schemas/ChatQuota' },

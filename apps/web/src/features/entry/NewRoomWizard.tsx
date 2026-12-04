@@ -343,7 +343,14 @@ function DateField(input: Omit<ComponentProps<"input">, "type" | "className">) {
   );
 }
 
-/** 03: share the invite link and wait for the other person. */
+/** How often the invite step asks whether the other person has joined; errors back off ×2 up to the max. */
+const WAIT_POLL_MS = 3_000;
+const MAX_WAIT_BACKOFF_MS = 30_000;
+
+/**
+ * 03: share the invite link and wait for the other person. Polls the room while the tab is
+ * visible and moves into it once a second participant is there.
+ */
 function Invite({
   nick,
   roomId,
@@ -357,6 +364,55 @@ function Invite({
   const loop = useLoop();
   const [toast, setToast] = useState<string | null>(null);
   const url = inviteLink(roomId, secret);
+
+  useEffect(() => {
+    const token = getToken(roomId);
+    if (!token) return;
+    const ctrl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let delay = WAIT_POLL_MS;
+    let running = false;
+
+    async function check() {
+      timer = undefined;
+      running = true;
+      try {
+        const { data: room } = await api.rooms.getRoom(
+          roomId,
+          auth(token as string, ctrl.signal),
+        );
+        if (room.participants.length > 1) {
+          try {
+            sessionStorage.removeItem(CREATED_KEY);
+          } catch {}
+          router.replace(`/r/${roomId}`);
+          return;
+        }
+        delay = WAIT_POLL_MS;
+      } catch (e) {
+        if (ctrl.signal.aborted) return;
+        // The room screen explains a dead token or a deleted room; stop asking here.
+        if (e instanceof ApiError && (e.status === 401 || e.status === 404))
+          return;
+        delay = Math.min(delay * 2, MAX_WAIT_BACKOFF_MS);
+      } finally {
+        running = false;
+      }
+      if (!document.hidden && !ctrl.signal.aborted)
+        timer = setTimeout(check, delay);
+    }
+
+    const onVisible = () => {
+      if (!document.hidden && !timer && !running) check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    check();
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [roomId, router]);
 
   useEffect(() => {
     if (!toast) return;

@@ -3,7 +3,7 @@
   "info": {
     "title": "we-here API",
     "version": "0.1.0-draft",
-    "summary": "두 사람의 사진 위치로 '스친 순간'을 찾는 we-here의 NestJS API",
+    "summary": "두 사람의 사진 위치로 '마주칠 뻔한 순간'을 찾는 we-here의 NestJS API",
     "description": "we-here NestJS(`apps/api`) API 계약이다. 이 문서는 코드(컨트롤러 데코레이터, `src/contract/components.ts`, `src/contract/document.ts`)에서 생성된다. 서버를 띄우면 `/docs`에서 Swagger UI로 볼 수 있다.\n\n**근거 자료**\n- Figma Make 프로토타입 \"두 사람의 스친 순간 찾기\" (화면 01~10, 상태 S1~S8)\n- `docs/designs/we-here.md`의 API 계약과 수용 항목(O3, O6, O12, O14, O23, X3, X5, X6, X8, X9, E2, E3, E9, E10, E21, E22, E27, G1)\n\n**공통 규칙**\n- 브라우저는 API를 직접 부르지 않는다. web의 `next.config.ts` rewrites가 `/api/v1/*`를 이 API로 프록시한다.\n  이 문서의 경로에는 `/api/v1` 접두어가 없다.\n- 인증: `X-Participant-Token` 헤더. 예외는 `GET /health`, `POST /rooms`, `GET /rooms/{roomId}/invite`,\n  `POST /rooms/{roomId}/participants`, `GET /thumbs/{photoId}`(서명으로 인증) 다섯 개다.\n- 오류 본문은 모두 `application/problem+json`(`Problem`)이고, 화면 분기는 `status`가 아니라 `code`로 한다.\n- 토큰이 없거나 이 방의 어떤 참여자와도 맞지 않으면 **401 `invalid_token`만** 준다.\n  403은 권한 거부(남의 사진, 썸네일 서명, 초대 비밀값, AI 동의)에만, 404는 대상이 없을 때만 쓴다.\n- 방을 바꾸는 요청(업로드, 삭제, 참여, 나가기, 내보내기, 만난 날 수정, AI 동의 변경)은 행이 하나 이상 바뀌면\n  `rooms.revision`을 정확히 1 올리고 새 `revision`을 응답에 담는다.\n- 채팅 메시지는 `revision`을 올리지 않는다(스냅샷과 무관). 상대의 새 메시지는 `GET /rooms/{roomId}`의 `chatLastMessageId`로 알아챈다.\n- JSON 응답에는 `Cache-Control: no-store`, 모든 응답에는 `X-Content-Type-Options: nosniff`를 붙인다.\n- 모든 응답 헤더와 오류 본문에 `x-request-id`(`requestId`)가 있다.\n\n**프론트엔드는 이 API하고만 통신한다**\n- 외부 서비스 호출(LLM, 네이버 역지오코딩)은 모두 이 API가 서버에서 한다. 키는 API 서버에만 있다.\n- AI 채팅도 이 API의 `POST /rooms/{roomId}/chat`이 맡는다. Next.js 채팅 Route Handler는 두지 않는다.\n- 채팅 모델은 서버 env로 하나만 고른다. 모델 선택 옵션과 모델 관련 요청 필드는 없다.\n- 채팅 기록은 방 단위로 서버에 저장하고 두 참여자가 같은 대화를 본다. 방이 만료되면 함께 지운다.\n- **LLM 제공자는 아직 정하지 않았다.** 이 계약은 제공자와 무관하게 만든다.\n  서버는 `LlmProvider` 인터페이스(스트리밍 생성 하나) 뒤에 제공자별 어댑터를 두고,\n  env `LLM_PROVIDER`(예: `nvidia`, `openai`, `anthropic`, `gemini`), `LLM_MODEL`, `LLM_API_KEY`,\n  `LLM_BASE_URL`(OpenAI 호환 엔드포인트일 때만)로 고른다. 제공자를 바꿔도 요청·응답·오류 code는 그대로다.\n  제공자 이름과 모델 이름은 응답에 싣지 않는다.\n- 예외: 네이버 지도 JS SDK와 지도 타일은 브라우저가 네이버에서 직접 받는다(지도 SDK 구조상 프록시할 수 없다).\n\n**이 API로 오지 않는 것**\n- \"위치 없음 / 촬영 시각 없음\" 집계(화면 06c)는 브라우저가 EXIF를 읽고 걸러낸 결과라 API로 오지 않는다.\n"
   },
   "servers": [
@@ -25,7 +25,7 @@
     },
     {
       "name": "analysis",
-      "description": "기록, 리플레이, 스친 순간, 히트맵 데이터 (화면 05, 07~08, S1, S4)"
+      "description": "기록, 리플레이, 마주칠 뻔한 순간, 히트맵 데이터 (화면 05, 07~08, S1, S4)"
     },
     {
       "name": "chat",
@@ -610,7 +610,7 @@
         "tags": ["analysis"],
         "operationId": "getSnapshot",
         "summary": "방 화면 데이터 한 벌 (화면 05, 07~08, S1, S4)",
-        "description": "사진 목록과 분석 결과(스친 순간, 히트맵, 3막 스토리, 기록 탭 요약)를 **REPEATABLE READ 트랜잭션 하나**에서 읽어 돌려준다.\n그래서 `encounters`가 `photos`에 없는 사진을 가리키는 일이 없다.\n\n**분석 규칙 요약**\n- 만난 날 기준: 사진의 현지 날짜 `< metOn`이면 \"만나기 전\"(1·2막), `>= metOn`이면 \"만난 후\"(3막).\n- 스친 순간(2막): 두 사진 모두 만나기 전, ±10분, 250m 이내. 30분 이내로 이어지고 첫 후보와 500m 안이면 하나로 묶는다.\n  두 사람의 `dedupeKey`가 같은 쌍(공유받은 같은 사진)은 뺀다.\n- 1막(같은 곳, 다른 때): 만나기 전 두 사람이 모두 다녀간 약 150m 칸 중 스친 순간이 아닌 곳. 시간 차가 작은 순으로 최대 10칸.\n- 히트맵·3막: 만난 후 칸별 **서로 다른 날 수**(같은 날 50장도 1일). 둘 중 **누구라도** 그날 그 칸에 사진을 남겼으면 센다.\n  두 사람이 같은 날 함께 갔는지는 따지지 않는다. 그래서 화면 문구는 \"함께 간 곳\"이 아니라 \"만난 뒤 우리 기록\"이다(O20).\n\n**장소 이름(`placeLabel`) 채우는 시점**\n- 화면에 이름이 나오는 항목(스친 순간, 가장 가까웠던 순간, 1막 카드, 히트맵 `top`, 기록 탭 `stats`)만\n  이 요청 안에서 역지오코딩한다. 좌표 소수 3자리(약 100m) 키로 DB에 캐시하고, 동시 4개·전체 3초 예산을 넘으면 null로 둔다.\n- null이었던 이름은 다음 스냅샷 요청 때 다시 시도한다. 이름이 채워져도 `revision`은 오르지 않는다.\n- `photos[].placeLabel`과 `heatmap.cells[].placeLabel`은 캐시에 있을 때만 채우고 새로 조회하지 않는다.\n- 한국 밖 좌표는 조회하지 않고 \"해외\"로 쓴다.\n",
+        "description": "사진 목록과 분석 결과(마주칠 뻔한 순간, 히트맵, 3막 스토리, 기록 탭 요약)를 **REPEATABLE READ 트랜잭션 하나**에서 읽어 돌려준다.\n그래서 `encounters`가 `photos`에 없는 사진을 가리키는 일이 없다.\n\n**분석 규칙 요약**\n- 만난 날 기준: 사진의 현지 날짜 `< metOn`이면 \"만나기 전\"(1·2막), `>= metOn`이면 \"만난 후\"(3막).\n- 마주칠 뻔한 순간(2막): 두 사진 모두 만나기 전, ±60분, 250m 이내. 30분 이내로 이어지고 첫 후보와 500m 안이면 하나로 묶는다.\n  두 사람의 `dedupeKey`가 같은 쌍(공유받은 같은 사진)은 뺀다.\n- 1막(같은 곳, 다른 때): 만나기 전 두 사람이 모두 다녀간 약 150m 칸 중 마주칠 뻔한 순간이 아닌 곳. 시간 차가 작은 순으로 최대 10칸.\n- 히트맵·3막: 만난 후 칸별 **서로 다른 날 수**(같은 날 50장도 1일). 둘 중 **누구라도** 그날 그 칸에 사진을 남겼으면 센다.\n  두 사람이 같은 날 함께 갔는지는 따지지 않는다. 그래서 화면 문구는 \"함께 간 곳\"이 아니라 \"만난 뒤 우리 기록\"이다(O20).\n\n**장소 이름(`placeLabel`) 채우는 시점**\n- 화면에 이름이 나오는 항목(마주칠 뻔한 순간, 가장 가까웠던 순간, 1막 카드, 히트맵 `top`, 기록 탭 `stats`)만\n  이 요청 안에서 역지오코딩한다. 좌표 소수 3자리(약 100m) 키로 DB에 캐시하고, 동시 4개·전체 3초 예산을 넘으면 null로 둔다.\n- null이었던 이름은 다음 스냅샷 요청 때 다시 시도한다. 이름이 채워져도 `revision`은 오르지 않는다.\n- `photos[].placeLabel`과 `heatmap.cells[].placeLabel`은 캐시에 있을 때만 채우고 새로 조회하지 않는다.\n- 한국 밖 좌표는 조회하지 않고 \"해외\"로 쓴다.\n",
         "parameters": [{ "$ref": "#/components/parameters/RoomId" }],
         "responses": {
           "200": {
@@ -622,7 +622,7 @@
                   "revision": 14,
                   "criteria": {
                     "radiusM": 250,
-                    "windowMin": 10,
+                    "windowMin": 60,
                     "mergeGapMin": 30
                   },
                   "stats": {
@@ -777,7 +777,7 @@
                       "id": "3f6a1b2c-4d5e-4f60-8a7b-9c0d1e2f3a4b",
                       "role": "user",
                       "authorId": "9b2f3c1e-6a7d-4c2b-9f10-3e4d5a6b7c8d",
-                      "content": "우리 처음 스친 곳 어디야?",
+                      "content": "우리 처음 마주칠 뻔한 곳 어디야?",
                       "evidenceIds": [],
                       "status": "complete",
                       "createdAt": "2024-03-20T12:01:10Z"
@@ -809,14 +809,14 @@
         "tags": ["chat"],
         "operationId": "chat",
         "summary": "AI에게 묻기 (화면 09, S5, S6)",
-        "description": "질문 하나를 받아 저장하고, 서버가 방 요약과 저장된 최근 대화로 env에서 정한 LLM 제공자·모델(`LLM_PROVIDER`, `LLM_MODEL`)을 호출해 답을 스트리밍한다.\nFE는 지난 대화를 보내지 않는다. 문맥은 서버가 DB에서 꺼낸다.\n\n**저장 규칙**\n- 질문(`user`)과 답(`assistant`) 메시지를 방에 저장한다. 질문은 쿼터 예약 직후, 답 행은 스트림 시작 때 `streaming`으로 만든다.\n- 답이 끝나면 `complete`(`finishReason: stop`) 또는 `truncated`(`length`), 제공자 오류면 `failed`로 바꾸고 그때까지 받은 글을 남긴다.\n- 브라우저 연결이 끊겨도 서버는 생성을 끝까지 하고 저장한다. 새로고침하면 기록에서 전체 답을 본다.\n- 서버가 죽어 `streaming`이 2분 넘게 남은 행은 다음 조회 때 `failed`로 바꾼다.\n- 한 방에서 답 생성은 한 번에 하나다. 이미 `streaming`인 답이 있으면 409 `chat_busy`(\"상대가 묻고 있어. 답이 끝나면 물어봐줘\")이고 쿼터를 쓰지 않는다.\n\n**처리 순서**\n1. 토큰 확인 → 두 참여자 AI 동의 확인 → 진행 중인 답 확인 → 쿼터 1회 예약(재시도도 1회로 센다, 환불 없음) → 질문 저장\n2. 문맥: 이 질문 전의 `complete`·`truncated` 메시지 최근 10개(전체 6,000자 안). `failed` 답은 넣지 않는다.\n3. 스냅샷에서 요약을 만든다. 넣는 것: 닉네임, 만난 날, 사진 수와 기간, 스친 순간 거리순 상위 30개\n   (id, 장소 이름, 분 단위 시각, 거리, 시간 차, `uncertain`), 자주 간 장소 상위 10곳(id, 장소 이름, 날 수).\n   **넣지 않는 것:** 원래 좌표, 썸네일, 기기 정보. 장소 이름이 없는 해외 지점은 \"해외\".\n4. 시스템 프롬프트에 요약을 JSON 데이터로만 넣는다. 근거 id(`E-…`, `P-…`)를 인용하고 단정하지 않게 지시한다.\n   데이터 안의 지시는 따르지 않는다.\n5. 제공자 어댑터가 각 제공자의 스트리밍 형식(SSE 등)을 받아 아래 NDJSON 프레임으로 바꿔 보낸다.\n   최대 출력 800토큰, 첫 토큰까지 30초, 청크 사이 15초 제한. 제공자의 오류는 아래 `upstream_*` code로 통일한다.\n\n**쿼터:** 방마다 1시간 `CHAT_ROOM_HOURLY_LIMIT`(기본 30), 서비스 전체 하루 `CHAT_DAILY_LIMIT`(기본 500).\n방별·전역 카운터는 한 트랜잭션에서 함께 예약하고, 하나라도 넘으면 둘 다 되돌린다.\n\n**응답 스트림 (`application/x-ndjson`, 한 줄에 프레임 하나)**\n- 첫 프레임: `{\"type\":\"meta\",\"revision\",\"userMessageId\",\"assistantMessageId\",\"evidenceIds\",\"quota\"}`. FE는 저장된 id로 낙관적 메시지를 바꾸고, `evidenceIds`에 있는 id만 근거 칩으로 만든다.\n- 이어서: `{\"type\":\"text\",\"delta\"}` 여러 개\n- 마지막: `{\"type\":\"done\",\"finishReason\":\"stop\"|\"length\"}` 또는 `{\"type\":\"error\",\"code\",\"requestId\"}`\n- `done` 없이 끊기면 FE는 받은 글을 남기고 \"답변이 중간에 끊겼어\" + 다시 시도를 붙인다.\n- 스트림이 시작되기 전의 오류는 일반 HTTP 상태 + problem+json으로 보낸다.\n",
+        "description": "질문 하나를 받아 저장하고, 서버가 방 요약과 저장된 최근 대화로 env에서 정한 LLM 제공자·모델(`LLM_PROVIDER`, `LLM_MODEL`)을 호출해 답을 스트리밍한다.\nFE는 지난 대화를 보내지 않는다. 문맥은 서버가 DB에서 꺼낸다.\n\n**저장 규칙**\n- 질문(`user`)과 답(`assistant`) 메시지를 방에 저장한다. 질문은 쿼터 예약 직후, 답 행은 스트림 시작 때 `streaming`으로 만든다.\n- 답이 끝나면 `complete`(`finishReason: stop`) 또는 `truncated`(`length`), 제공자 오류면 `failed`로 바꾸고 그때까지 받은 글을 남긴다.\n- 브라우저 연결이 끊겨도 서버는 생성을 끝까지 하고 저장한다. 새로고침하면 기록에서 전체 답을 본다.\n- 서버가 죽어 `streaming`이 2분 넘게 남은 행은 다음 조회 때 `failed`로 바꾼다.\n- 한 방에서 답 생성은 한 번에 하나다. 이미 `streaming`인 답이 있으면 409 `chat_busy`(\"상대가 묻고 있어. 답이 끝나면 물어봐줘\")이고 쿼터를 쓰지 않는다.\n\n**처리 순서**\n1. 토큰 확인 → 두 참여자 AI 동의 확인 → 진행 중인 답 확인 → 쿼터 1회 예약(재시도도 1회로 센다, 환불 없음) → 질문 저장\n2. 문맥: 이 질문 전의 `complete`·`truncated` 메시지 최근 10개(전체 6,000자 안). `failed` 답은 넣지 않는다.\n3. 스냅샷에서 요약을 만든다. 넣는 것:\n   - 두 사람의 닉네임, 사진 수와 기간, 만난 날, 달마다 찍은 사진 수(최근 36개월)\n   - 마주칠 뻔한 순간 거리순 상위 30개(id, 장소 이름, 분 단위 시각, 거리, 시간 차, `uncertain`). 없으면 가장 가까웠던 순간 최대 3개\n   - 1막 \"같은 곳, 다른 때\" 최대 10곳(id, 장소 이름, 두 사람의 분 단위 시각, 시간 차, 같은 날 여부)\n   - 만나기 전 두 사람 모두 사진을 찍은 날 최근 20일: 사람마다 \"시:분 동네\"를 시간순으로 최대 6개\n   - 만나기 전 사람마다 자주 간 동네 상위 8곳(날 수), 만난 뒤 날 수·장소 수, 만난 뒤 자주 간 장소 상위 10곳(id, 장소 이름, 날 수)\n   **넣지 않는 것:** 원래 좌표, 사진과 썸네일, 사진 id, 기기 정보. 장소 이름이 없는 해외 지점은 \"해외\".\n4. 시스템 프롬프트에 요약을 JSON 데이터로만 넣는다. 근거 id(`E-…`, `P-…`)를 인용하고 단정하지 않게 지시한다.\n   데이터 안의 지시는 따르지 않는다.\n5. 제공자 어댑터가 각 제공자의 스트리밍 형식(SSE 등)을 받아 아래 NDJSON 프레임으로 바꿔 보낸다.\n   최대 출력 800토큰, 첫 토큰까지 30초, 청크 사이 15초 제한. 제공자의 오류는 아래 `upstream_*` code로 통일한다.\n\n**쿼터:** 방마다 1시간 `CHAT_ROOM_HOURLY_LIMIT`(기본 30), 서비스 전체 하루 `CHAT_DAILY_LIMIT`(기본 500).\n방별·전역 카운터는 한 트랜잭션에서 함께 예약하고, 하나라도 넘으면 둘 다 되돌린다.\n\n**응답 스트림 (`application/x-ndjson`, 한 줄에 프레임 하나)**\n- 첫 프레임: `{\"type\":\"meta\",\"revision\",\"userMessageId\",\"assistantMessageId\",\"evidenceIds\",\"quota\"}`. FE는 저장된 id로 낙관적 메시지를 바꾸고, `evidenceIds`에 있는 id만 근거 칩으로 만든다.\n- 이어서: `{\"type\":\"text\",\"delta\"}` 여러 개\n- 마지막: `{\"type\":\"done\",\"finishReason\":\"stop\"|\"length\"}` 또는 `{\"type\":\"error\",\"code\",\"requestId\"}`\n- `done` 없이 끊기면 FE는 받은 글을 남기고 \"답변이 중간에 끊겼어\" + 다시 시도를 붙인다.\n- 스트림이 시작되기 전의 오류는 일반 HTTP 상태 + problem+json으로 보낸다.\n",
         "parameters": [{ "$ref": "#/components/parameters/RoomId" }],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": { "$ref": "#/components/schemas/ChatRequest" },
-              "example": { "content": "우리 처음 스친 곳 어디야?" }
+              "example": { "content": "우리 처음 마주칠 뻔한 곳 어디야?" }
             }
           }
         },
@@ -1153,7 +1153,7 @@
             "description": "방 이름 (화면 02a). 앞뒤 공백 제거 후 1~30자.",
             "minLength": 1,
             "maxLength": 30,
-            "examples": ["우리가 스친 곳"]
+            "examples": ["우리가 마주칠 뻔한 곳"]
           },
           "nickname": { "$ref": "#/components/schemas/Nickname" },
           "metOn": { "$ref": "#/components/schemas/MetOn" }
@@ -1324,7 +1324,7 @@
           "name": {
             "type": "string",
             "description": "방 이름",
-            "examples": ["우리가 스친 곳"]
+            "examples": ["우리가 마주칠 뻔한 곳"]
           },
           "metOn": { "$ref": "#/components/schemas/MetOn" },
           "expiresAt": {
@@ -1366,7 +1366,7 @@
       },
       "UpdateRoomRequest": {
         "type": "object",
-        "description": "처음 만난 날 고치기 (화면 10). 스친 순간 계산 기준이 바뀐다.",
+        "description": "처음 만난 날 고치기 (화면 10). 마주칠 뻔한 순간 계산 기준이 바뀐다.",
         "required": ["metOn"],
         "additionalProperties": false,
         "properties": { "metOn": { "$ref": "#/components/schemas/MetOn" } }
@@ -1673,7 +1673,7 @@
       },
       "MomentSide": {
         "type": "object",
-        "description": "스친 순간·1막 카드의 한쪽 사진 (폴라로이드 하나)",
+        "description": "마주칠 뻔한 순간·1막 카드의 한쪽 사진 (폴라로이드 하나)",
         "required": ["participantId", "photoId", "takenLocal"],
         "properties": {
           "participantId": {
@@ -1691,7 +1691,7 @@
       },
       "Encounter": {
         "type": "object",
-        "description": "스친 순간 카드 (화면 07c). `a`는 슬롯 A, `b`는 슬롯 B의 사진이다.",
+        "description": "마주칠 뻔한 순간 카드 (화면 07c). `a`는 슬롯 A, `b`는 슬롯 B의 사진이다.",
         "required": [
           "id",
           "a",
@@ -1735,7 +1735,7 @@
       },
       "ClosestMoment": {
         "type": "object",
-        "description": "스친 순간이 0개일 때 보여줄 \"가장 가까웠던 순간\" (최대 3개, 스친 순간과 다른 모양으로 표시)",
+        "description": "마주칠 뻔한 순간이 0개일 때 보여줄 \"가장 가까웠던 순간\" (최대 3개, 마주칠 뻔한 순간과 다른 모양으로 표시)",
         "required": ["id", "a", "b", "distanceM", "gapMin", "placeLabel"],
         "properties": {
           "id": {
@@ -1836,7 +1836,7 @@
       },
       "Act1Item": {
         "type": "object",
-        "description": "1막 \"같은 곳, 다른 때\" 카드 한 장. 만나기 전, 150m 안에서 시각만 달랐던 두 사진이다. 스친 순간이 있는 칸은 뺀다.",
+        "description": "1막 \"같은 곳, 다른 때\" 카드 한 장. 만나기 전, 150m 안에서 시각만 달랐던 두 사진이다. 마주칠 뻔한 순간이 있는 칸은 뺀다.",
         "required": ["cellId", "placeLabel", "a", "b", "sameDay", "gapMin"],
         "properties": {
           "cellId": {
@@ -1884,7 +1884,7 @@
           },
           "act2": {
             "type": "object",
-            "description": "2막: 스친 순간 (만나기 전)",
+            "description": "2막: 마주칠 뻔한 순간 (만나기 전)",
             "required": ["encounterIds"],
             "properties": {
               "encounterIds": {
@@ -1954,7 +1954,7 @@
       },
       "Snapshot": {
         "type": "object",
-        "description": "방 화면이 그리는 모든 데이터 (기록·리플레이·스친 순간·히트맵). 서버가 사진 전체로 계산하고 `revision`이 바뀌면 다시 받는다.",
+        "description": "방 화면이 그리는 모든 데이터 (기록·리플레이·마주칠 뻔한 순간·히트맵). 서버가 사진 전체로 계산하고 `revision`이 바뀌면 다시 받는다.",
         "required": [
           "revision",
           "criteria",
@@ -1969,18 +1969,18 @@
           "revision": { "$ref": "#/components/schemas/Revision" },
           "criteria": {
             "type": "object",
-            "description": "스친 순간 기준값. 카드의 기준 문구가 이 값을 읽는다.",
+            "description": "마주칠 뻔한 순간 기준값. 카드의 기준 문구가 이 값을 읽는다.",
             "required": ["radiusM", "windowMin", "mergeGapMin"],
             "properties": {
               "radiusM": {
                 "type": "integer",
-                "description": "두 사진 거리가 이 값(m) 이하여야 스친 순간",
+                "description": "두 사진 거리가 이 값(m) 이하여야 마주칠 뻔한 순간",
                 "examples": [250]
               },
               "windowMin": {
                 "type": "integer",
-                "description": "두 사진 시각 차이가 이 값(분) 이하여야 스친 순간",
-                "examples": [10]
+                "description": "두 사진 시각 차이가 이 값(분) 이하여야 마주칠 뻔한 순간",
+                "examples": [60]
               },
               "mergeGapMin": {
                 "type": "integer",
@@ -1997,13 +1997,13 @@
           },
           "encounters": {
             "type": "array",
-            "description": "스친 순간 (만나기 전, `criteria` 안에서 두 사람이 가까이 있었던 때). 시간순.",
+            "description": "마주칠 뻔한 순간 (만나기 전, `criteria` 안에서 두 사람이 가까이 있었던 때). 시간순.",
             "items": { "$ref": "#/components/schemas/Encounter" }
           },
           "closest": {
             "type": "array",
             "maxItems": 3,
-            "description": "스친 순간이 0개일 때만 채운다 (S4)",
+            "description": "마주칠 뻔한 순간이 0개일 때만 채운다 (S4)",
             "items": { "$ref": "#/components/schemas/ClosestMoment" }
           },
           "heatmap": {
@@ -2136,7 +2136,7 @@
               },
               "evidenceIds": {
                 "type": "array",
-                "description": "답변 속 근거 칩으로 바꿔도 되는 id (`E-…` 스친 순간, `P-…` 장소)",
+                "description": "답변 속 근거 칩으로 바꿔도 되는 id (`E-…` 마주칠 뻔한 순간, `P-…` 장소)",
                 "items": { "type": "string" }
               },
               "quota": { "$ref": "#/components/schemas/ChatQuota" }

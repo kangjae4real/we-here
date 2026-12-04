@@ -25,7 +25,7 @@ import { RoomLoading } from "./RoomLoading";
 import { RecordsPanel } from "./records/RecordsPanel";
 import { MomentCard } from "./replay/MomentCard";
 import { CollapsedReplay, MomentChip, ReplayPanel } from "./replay/ReplayPanel";
-import { useReplay } from "./replay/useReplay";
+import { timeline, useReplay } from "./replay/useReplay";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { FlowHeader, Panel, TopBar } from "./shell/chrome";
 import { Sheet, sheetHeights, useViewport } from "./shell/Sheet";
@@ -65,6 +65,25 @@ export function RoomScreen() {
   );
 }
 
+/** The replay camera re-frames at most this often, so each map glide finishes before the next. */
+const FOLLOW_EVERY_MS = 1200;
+
+/** `value`, updated at most once per `ms`: right away after a quiet spell, else at the end of it. */
+function useLagged<T>(value: T, ms: number): T {
+  const [lagged, setLagged] = useState(value);
+  const last = useRef(0);
+  useEffect(() => {
+    const wait = Math.max(0, last.current + ms - Date.now());
+    const id = setTimeout(() => {
+      last.current = Date.now();
+      setLagged(value);
+    }, wait);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  // Leaving the replay (null) applies at once, so other tabs frame the whole room again.
+  return value === null ? value : lagged;
+}
+
 /** Map fills the screen; tabs live in a bottom sheet (mobile) or a left panel (md+). */
 function Room({ room, session }: { room: RoomData; session: Session }) {
   const desktop = useIsDesktop();
@@ -76,6 +95,12 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [sheet, setSheet] = useState<SheetState>("mid");
   const [selected, setSelected] = useState<number | null>(null);
+  // Replay scan: the timeline month drives which dots show; the camera follows a step behind.
+  const scanMonth =
+    tab === "replay" && !flow && !replay.moment
+      ? timeline(room).ym(replay.pct)
+      : null;
+  const follow = useLagged(scanMonth, FOLLOW_EVERY_MS);
 
   // An encounter starts over a collapsed sheet; closing its card brings the sheet back up.
   // Only these two edges move it, so drags during approach/pop and mini-player seeks stick.
@@ -114,7 +139,7 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
 
   function leaveReplay() {
     if (replay.playing) replay.toggle();
-    if (replay.moment) replay.closeMoment();
+    if (replay.moment || replay.exploring) replay.closeMoment();
   }
   function selectTab(id: TabId) {
     if (id !== "replay") leaveReplay();
@@ -193,6 +218,9 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
         ? (room.topPlaces[selected] ?? null)
         : null,
     moment: replay.moment,
+    hold: tab === "replay" && !flow && replay.exploring,
+    until: scanMonth,
+    follow,
   };
   const insetTop = 80 + viewport.top;
   const inset: MapInset = desktop

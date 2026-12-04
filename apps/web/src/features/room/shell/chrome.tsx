@@ -51,8 +51,7 @@ export function TopBar({
 function revealPanelTop(el: HTMLElement | null) {
   // The card lands at the top of the scrolling body; bring it into view if the list was scrolled.
   if (!el) return;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.parentElement?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  el.parentElement?.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 /** Desktop left panel. `top` holds the 07c moment card above the body. */
