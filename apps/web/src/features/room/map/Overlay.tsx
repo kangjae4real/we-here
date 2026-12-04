@@ -1,9 +1,15 @@
 "use client";
 
-import { animate, motion, useReducedMotion } from "motion/react";
+import { animate, motion } from "motion/react";
 import { type ReactNode, type Ref, useEffect, useState } from "react";
 import { sparklePath } from "@/features/ui/marks";
-import { blink, easeOut, twinkle, useLoop } from "@/features/ui/motion";
+import {
+  blink,
+  easeOut,
+  twinkle,
+  useLoop,
+  useReducedMotion,
+} from "@/features/ui/motion";
 import type { MapScene, MomentPhase } from "../contract";
 import type { Moment, Room, Who } from "../model";
 import {
@@ -41,11 +47,19 @@ export function Overlay({
 }) {
   const loop = useLoop();
   const moment = scene.moment && room.moments[scene.moment.index];
+  const until = scene.until;
   const dots: Dot[] = room.points.map((p) => ({
     ...rel(p),
     id: p.id,
     who: p.who,
   }));
+  // Replay scan: photos appear as their month passes, and the newest month stands out.
+  const shown = until
+    ? dots.filter((_, i) => room.points[i].month <= until)
+    : dots;
+  const fresh = new Set(
+    until ? room.points.filter((p) => p.month === until).map((p) => p.id) : [],
+  );
 
   return (
     <svg
@@ -93,7 +107,7 @@ export function Overlay({
             </g>
           )}
           {scene.dots !== "none" && !moment && (
-            <Dots dots={dots} scale={scale} dim={scene.heat} />
+            <Dots dots={shown} fresh={fresh} scale={scale} dim={scene.heat} />
           )}
           {scene.ghostB && (
             <g style={pin(densest(dots.filter((d) => d.who === "a")))}>
@@ -129,10 +143,13 @@ export function Overlay({
 
 function Dots({
   dots,
+  fresh,
   scale,
   dim,
 }: {
   dots: Dot[];
+  /** Dots to draw enlarged with a halo: the replay scan's current month. */
+  fresh: ReadonlySet<string>;
   scale: number;
   dim: boolean;
 }) {
@@ -186,7 +203,10 @@ function Dots({
           {m.n > 1 ? (
             <Cluster who={m.who} n={m.n} left={m.paired && m.who === "a"} />
           ) : (
-            <SvgMark who={m.who} />
+            <SvgMark
+              who={m.who}
+              state={fresh.has(m.key) ? "selected" : "base"}
+            />
           )}
         </Pop>
       ))}

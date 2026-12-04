@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import type { Replay } from "../contract";
 import type { Room } from "../model";
 
-/** 07c/07d 스친 순간 card. Re-keyed per moment so "다음 순간 보기" replays the entrance. */
+/** 07c/07d 마주칠 뻔한 순간 card. Re-keyed per moment so "다음 순간 보기" replays the entrance. */
 export function MomentCard({ room, replay }: { room: Room; replay: Replay }) {
   const i = replay.moment?.index;
   if (i == null || !room.moments[i]) return null;
@@ -38,7 +38,7 @@ function Card({ room, replay, i }: { room: Room; replay: Replay; i: number }) {
     >
       <div id={`${id}-badge`} className="flex justify-center">
         <ChapterBadge n={2}>
-          스친 순간 · {i + 1}/{room.moments.length}
+          마주칠 뻔한 순간 · {i + 1}/{room.moments.length}
         </ChapterBadge>
       </div>
       {/* The 308px pair outgrows a 320px phone's 240px card body: scale it to fit there. */}
@@ -70,7 +70,7 @@ function Card({ room, replay, i }: { room: Room; replay: Replay; i: number }) {
         </motion.div>
       </div>
       <h2 id={`${id}-title`} className="mt-4 text-center text-[22px] font-bold">
-        우리 여기서 스쳤을지도 몰라!
+        우리 여기서 마주칠 뻔했어!
       </h2>
       <div className="mt-4 grid grid-cols-[1fr_1px_1fr] items-center">
         <Stat value={m.distanceM} unit="m" label="거리" />
@@ -90,7 +90,7 @@ function Card({ room, replay, i }: { room: Room; replay: Replay; i: number }) {
         <Button onClick={replay.nextMoment}>
           {last ? "처음부터 다시 보기" : "다음 순간 보기"}
         </Button>
-        <Button kind="text" size="md" onClick={replay.closeMoment}>
+        <Button kind="text" size="md" onClick={replay.exploreHere}>
           여기서 더 둘러볼래
         </Button>
       </div>

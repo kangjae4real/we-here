@@ -1,8 +1,8 @@
 "use client";
 
-import { animate, useReducedMotion } from "motion/react";
+import { animate } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { easeOutCubic } from "@/features/ui/motion";
+import { easeOutCubic, useReducedMotion } from "@/features/ui/motion";
 import type { MapInset, MapScene } from "../contract";
 import { MAP_LABELS, type Room } from "../model";
 import {
@@ -59,7 +59,8 @@ export function PlaceholderMap({
   // Same camera move as the real map: 900 ms ease-out cubic, zoom tweened in log space.
   useEffect(() => {
     const el = ref.current;
-    if (!el || !(k > 0) || (cramped && cur.current)) return;
+    const hold = scene.hold;
+    if (!el || !(k > 0) || ((cramped || hold) && cur.current)) return;
     const apply = (v: View) => {
       cur.current = v;
       setVars(
@@ -91,7 +92,7 @@ export function PlaceholderMap({
       onComplete: () => setScale(quantize(k)),
     });
     return () => run.stop();
-  }, [cx, cy, k, cramped, reduced, size.w, size.h]);
+  }, [cx, cy, k, cramped, scene.hold, reduced, size.w, size.h]);
 
   return (
     <div

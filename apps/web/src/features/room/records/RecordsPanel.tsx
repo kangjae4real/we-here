@@ -2,6 +2,7 @@
 
 import {
   ClockIcon,
+  ImageIcon,
   ImagePlusIcon,
   KeyRoundIcon,
   MapPinIcon,
@@ -112,44 +113,11 @@ function Records({
       >
         사진 더 올리기
       </Button>
-      {room.recentPhotos.length > 0 && (
-        <div className="hidden md:block">
-          <h3 className="mt-7 mb-2 text-[14px] font-semibold text-sub">
-            최근 올린 사진
-          </h3>
-          <ul className="grid grid-cols-3 gap-2">
-            {room.recentPhotos.map((p, i) => (
-              <motion.li
-                key={p.id}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.3, delay: 0.1 + i * 0.04 }}
-                className="relative aspect-square overflow-hidden rounded-[12px] bg-muted"
-              >
-                {/* biome-ignore lint/performance/noImgElement: signed 320px API thumbnails, nothing left to optimize in a 120px tile */}
-                <img src={p.src} alt="" className="size-full object-cover" />
-                <span className="absolute top-1.5 left-1.5">
-                  <Mark who={p.who} size={14} />
-                </span>
-                {p.who === room.me && (
-                  <button
-                    type="button"
-                    aria-label="이 사진 지우기"
-                    onClick={() => setDoomed(p.id)}
-                    className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-ink/60 text-white outline-none hover:bg-ink/80 focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <XIcon size={14} strokeWidth={2.5} />
-                  </button>
-                )}
-              </motion.li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <PhotoGrid room={room} onDelete={setDoomed} />
       <ConfirmDialog
         open={doomed !== null}
         title="이 사진을 지울까?"
-        desc="지도와 스친 순간에서도 빠져."
+        desc="지도와 마주칠 뻔한 순간에서도 빠져."
         confirm="지우기"
         danger
         onCancel={() => setDoomed(null)}
@@ -167,6 +135,79 @@ function Records({
         }}
       />
     </div>
+  );
+}
+
+const FIRST_PAGE = 12;
+const PAGE = 24;
+
+/**
+ * Every photo in the room, newest upload first. Rooms can hold thousands, so tiles come
+ * in pages and thumbnails load as they scroll into view.
+ */
+function PhotoGrid({
+  room,
+  onDelete,
+}: {
+  room: Room;
+  onDelete: (photoId: string) => void;
+}) {
+  const [shown, setShown] = useState(FIRST_PAGE);
+  const left = room.photos.length - shown;
+  return (
+    <section>
+      <h3 className="mt-7 mb-2 text-[14px] font-semibold text-sub">
+        올린 사진 <span className="tnum">{room.photos.length}</span>장
+      </h3>
+      <ul className="grid grid-cols-3 gap-2">
+        {room.photos.slice(0, shown).map((p, i) => (
+          <motion.li
+            key={p.id}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.3, delay: 0.1 + (i % PAGE) * 0.02 }}
+            className="relative aspect-square overflow-hidden rounded-[12px] bg-muted"
+          >
+            {p.src ? (
+              // biome-ignore lint/performance/noImgElement: signed 320px API thumbnails, nothing left to optimize in a 120px tile
+              <img
+                src={p.src}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover"
+              />
+            ) : (
+              <span className="grid size-full place-items-center text-disabled">
+                <ImageIcon size={24} strokeWidth={2} />
+              </span>
+            )}
+            <span className="absolute top-1.5 left-1.5">
+              <Mark who={p.who} size={14} />
+            </span>
+            {p.who === room.me && (
+              <button
+                type="button"
+                aria-label="이 사진 지우기"
+                onClick={() => onDelete(p.id)}
+                className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-ink/60 text-white outline-none hover:bg-ink/80 focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <XIcon size={14} strokeWidth={2.5} />
+              </button>
+            )}
+          </motion.li>
+        ))}
+      </ul>
+      {left > 0 && (
+        <Button
+          kind="secondary"
+          className="mt-3"
+          onClick={() => setShown((n) => n + PAGE)}
+        >
+          더 보기 <span className="tnum">({left}장 남음)</span>
+        </Button>
+      )}
+    </section>
   );
 }
 
@@ -228,11 +269,27 @@ function SaveLink({
           </div>
           <button
             type="button"
-            onClick={done}
+            onClick={() => {
+              done();
+              notify({
+                text: "아래 '내 링크 복사'에서 언제든 다시 복사할 수 있어",
+              });
+            }}
             className="mt-2 text-[13px] font-semibold text-sub underline underline-offset-4"
           >
             나중에 할게
           </button>
+        </div>
+      )}
+      {/* Closing the card must not lose the link: it stays one tap away. */}
+      {saved && (
+        <div className="mb-2">
+          <Row
+            icon={<KeyRoundIcon size={20} strokeWidth={2} />}
+            label="내 링크 복사"
+            value="다른 기기에서 이어하기"
+            onClick={copy}
+          />
         </div>
       )}
     </>

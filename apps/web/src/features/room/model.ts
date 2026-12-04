@@ -5,9 +5,10 @@ import { type Room as ApiRoom, type Snapshot, thumbSrc } from "@/lib/api";
 
 export type Who = "a" | "b";
 export type LatLng = { lat: number; lng: number };
-export type PhotoPoint = LatLng & { id: string; who: Who };
+/** `month`: when it was taken, "YYYY-MM" (local time), for the replay scan. */
+export type PhotoPoint = LatLng & { id: string; who: Who; month: string };
 
-/** One side of a 스친 순간: where the photo was taken, and where the approach trail starts. */
+/** One side of a 마주칠 뻔한 순간: where the photo was taken, and where the approach trail starts. */
 export type Shot = LatLng & { time: string; photo: string; from: LatLng };
 export type Moment = {
   /** The API encounter id, `E-…` (chat evidence points at it). */
@@ -69,6 +70,8 @@ export type Room = {
   inviteSecret: string | null;
   /** "2024-03-02", as the API takes it. */
   metOn: string;
+  /** Photos each person may keep (`PHOTO_LIMIT_PER_PARTICIPANT`). */
+  photoLimit: number;
   /** "2024.03.02" */
   firstMet: string;
   /** "2024.04.01" */
@@ -80,7 +83,8 @@ export type Room = {
   topPlaces: TopPlace[];
   heat: HeatCell[];
   records: { oldest: string; latest: string; placesTogether: number };
-  recentPhotos: { id: string; src: string; who: Who }[];
+  /** Every photo in the room, newest upload first; `src` is null when it has no thumbnail. */
+  photos: { id: string; src: string | null; who: Who }[];
   /** Replay timeline bounds, "YYYY-MM" (oldest photo → first met). */
   timeline: { start: string; end: string };
   chat: {
@@ -114,7 +118,7 @@ export const MAP_LABELS = [
 ];
 
 export const suggestedQuestions = [
-  "우리 처음 스친 곳 어디야?",
+  "우리 처음 마주칠 뻔한 곳 어디야?",
   "제일 자주 간 동네는?",
   "만나기 전 같은 날 뭐 했어?",
 ];
@@ -227,6 +231,7 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
     b: person(bySlot("B")),
     inviteSecret: room.inviteSecret,
     metOn: room.metOn,
+    photoLimit: room.photoLimit,
     firstMet: dots(room.metOn),
     expires: dots(new Date(room.expiresAt).toLocaleDateString("sv-SE")),
     points: snap.photos.map((p) => ({
@@ -234,6 +239,7 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
       lat: p.lat,
       lng: p.lng,
       who: whoOf.get(p.participantId) ?? "a",
+      month: p.takenLocal.slice(0, 7),
     })),
     moments,
     samePlaceCount: snap.story.act1.total,
@@ -263,13 +269,11 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
       latest: brief(snap.stats.newest),
       placesTogether: snap.stats.afterMetPlaceCount,
     },
-    recentPhotos: snap.photos
-      .filter((p) => p.thumbUrl)
+    photos: [...snap.photos]
       .sort((x, y) => y.uploadedAt.localeCompare(x.uploadedAt))
-      .slice(0, 6)
       .map((p) => ({
         id: p.id,
-        src: thumbSrc(p.thumbUrl) as string,
+        src: thumbSrc(p.thumbUrl),
         who: whoOf.get(p.participantId) ?? "a",
       })),
     // Photos only after the first-met day still get a year of runway to scrub through.

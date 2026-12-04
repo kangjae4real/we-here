@@ -146,7 +146,7 @@ const TONE = {
   mint: "bg-heat-1 text-[#0b7a4d]",
 } as const;
 
-/** Chapter label: ① 같은 곳, 다른 때 / ② 스친 순간 / ③ 만난 뒤 우리 기록. */
+/** Chapter label: ① 같은 곳, 다른 때 / ② 마주칠 뻔한 순간 / ③ 만난 뒤 우리 기록. */
 export function ChapterBadge({
   n,
   children,

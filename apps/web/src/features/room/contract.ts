@@ -15,7 +15,7 @@ export const TABS: readonly { id: TabId; label: string }[] = [
 /** Mobile bottom sheet heights (design frame 844px tall: 120 / 420 / 760). */
 export type SheetState = "collapsed" | "mid" | "full";
 
-/** 07a 가까워지는 중 → 07b 반짝 → 07c 스친 순간 카드. */
+/** 07a 가까워지는 중 → 07b 반짝 → 07c 마주칠 뻔한 순간 카드. */
 export type MomentPhase = "approach" | "pop" | "on";
 export type ActiveMoment = { index: number; phase: MomentPhase };
 
@@ -31,6 +31,12 @@ export type MapScene = {
   focus: LatLng | null;
   /** Replay encounter. Hides regular dots and frames both shots. */
   moment: ActiveMoment | null;
+  /** Keep the camera where it is ("여기서 더 둘러볼래"): the user is looking around. */
+  hold: boolean;
+  /** Replay scan, "YYYY-MM": only photos taken by then show, and that month's stand out. */
+  until: string | null;
+  /** Replay camera, "YYYY-MM": frames the photos of the months just before. Lags `until`. */
+  follow: string | null;
 };
 
 /** Screen px covered by floating UI; the camera centers in the free area. */
@@ -56,8 +62,12 @@ export type Replay = {
   openMoment: (index: number) => void;
   /** Card CTA: next moment, or back to the start after the last one. */
   nextMoment: () => void;
-  /** "여기서 더 둘러볼래": close the card, stay on the replay tab. */
+  /** Close the card (leaving the tab, Escape). */
   closeMoment: () => void;
+  /** "여기서 더 둘러볼래": close the card and keep the map on that place. */
+  exploreHere: () => void;
+  /** After `exploreHere`, the map stays put until playback or a seek moves on. */
+  exploring: boolean;
 };
 
 /** Chat state, owned by `useChat` (chat/useChat.ts) so it survives tab switches. */

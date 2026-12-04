@@ -1,9 +1,15 @@
 "use client";
 
-import { animate, motion, stagger, useReducedMotion } from "motion/react";
+import { animate, motion, stagger } from "motion/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Logo, sparklePath } from "@/features/ui/marks";
-import { march, pop, twinkle, useLoop } from "@/features/ui/motion";
+import {
+  march,
+  pop,
+  twinkle,
+  useLoop,
+  useReducedMotion,
+} from "@/features/ui/motion";
 import { useIsDesktop } from "@/features/ui/useIsDesktop";
 
 /**

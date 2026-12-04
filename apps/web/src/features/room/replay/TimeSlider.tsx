@@ -52,7 +52,7 @@ export function TimeSlider({
   step: number;
   /** Moment positions, in %. */
   ticks: number[];
-  /** Where ② 스친 순간 starts, in %. */
+  /** Where ② 마주칠 뻔한 순간 starts, in %. */
   band: number;
   valueText: string;
   compact?: boolean;
@@ -173,7 +173,7 @@ export function TimeSlider({
               className="absolute -translate-x-1/2 text-[#B88A00]"
               style={{ left: `${(band + 100) / 2}%` }}
             >
-              ② 스친 순간
+              ② 마주칠 뻔한 순간
             </span>
             <span className="absolute right-0 text-success">③</span>
           </div>
