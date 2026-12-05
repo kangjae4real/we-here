@@ -412,10 +412,10 @@ function DateField({
           className="mt-2 text-[13px] font-semibold text-error"
         >
           {problem === "late"
-            ? "오늘까지만 고를 수 있어"
+            ? "오늘까지만 고를 수 있어요"
             : problem === "early"
-              ? "1990년부터 고를 수 있어"
-              : "날짜를 다시 확인해줘"}
+              ? "1990년부터 고를 수 있어요"
+              : "날짜를 다시 확인해 주세요"}
         </p>
       )}
     </>
