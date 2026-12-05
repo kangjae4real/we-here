@@ -15,8 +15,11 @@ import {
   useId,
   useState,
 } from "react";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Button, IconButton, LinkBox, TextField } from "@/features/ui/controls";
+import { readDate, todayKst } from "@/features/ui/date";
 import { Toast } from "@/features/ui/feedback";
+import { MetOnCalendar } from "@/features/ui/MetOnCalendar";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
 import {
   easeOut,
@@ -247,10 +250,14 @@ export function NewRoomWizard() {
                     />
                   )}
                   {step === 2 && (
-                    // Today, local time (sv-SE formats as YYYY-MM-DD); also caps the year at 4 digits.
                     <DateField
-                      {...field}
-                      max={new Date().toLocaleDateString("sv-SE")}
+                      value={value}
+                      onValue={set}
+                      autoFocus
+                      readOnly={sent === step}
+                      aria-labelledby={field["aria-labelledby"]}
+                      aria-describedby={field["aria-describedby"]}
+                      max={todayKst()}
                     />
                   )}
                 </div>
@@ -313,33 +320,105 @@ function Dots3({ step }: { step: number }) {
   );
 }
 
-/** Design DateField; the native date input is the visible control, so phones open their own picker. */
-function DateField(input: Omit<ComponentProps<"input">, "type" | "className">) {
+/** Design DateField: type the digits (the dots fill in) or pick the day on the calendar. */
+function DateField({
+  value,
+  onValue,
+  max,
+  readOnly,
+  ...input
+}: {
+  /** "YYYY-MM-DD", or "" until a valid day is typed or picked. */
+  value: string;
+  onValue: (iso: string) => void;
+  max: string;
+} & Pick<
+  ComponentProps<"input">,
+  "readOnly" | "autoFocus" | "aria-labelledby" | "aria-describedby"
+>) {
+  const errorId = useId();
+  const [text, setText] = useState(() => value.replaceAll("-", "."));
+  const [open, setOpen] = useState(false);
+  const { problem } = readDate(text, max);
+  const bad = !!problem;
+
   return (
-    <label className="flex h-14 w-full items-center gap-3 rounded-[14px] bg-muted px-4 -outline-offset-2 focus-within:outline-2 focus-within:outline-ink">
-      <CalendarDaysIcon
-        size={20}
-        strokeWidth={2}
-        aria-hidden
-        className="shrink-0 text-sub"
-      />
-      <input
-        type="date"
-        {...input}
-        onClick={(e) => e.currentTarget.showPicker?.()}
-        // word-spacing collapses ko-KR "2024. 03. 02." toward the design's 2024.03.02.
+    <>
+      <div
         className={cn(
-          "tnum h-full min-w-0 flex-1 cursor-pointer appearance-none bg-transparent text-left text-[16px] font-medium outline-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-date-and-time-value]:text-left [&::-webkit-datetime-edit-text]:[word-spacing:-0.35em]",
-          input.value ? "text-ink" : "text-sub",
+          "flex h-14 w-full items-center gap-3 rounded-[14px] bg-muted pr-2 pl-4 -outline-offset-2 transition-[outline-color] focus-within:outline-2 focus-within:outline-ink",
+          bad && "outline-2 outline-error focus-within:outline-error",
         )}
-      />
-      <ChevronDownIcon
-        size={20}
-        strokeWidth={2}
-        aria-hidden
-        className="shrink-0 text-sub"
-      />
-    </label>
+      >
+        {/* Clicking the icon focuses the input; the calendar button stays outside the label. */}
+        <label className="flex h-full min-w-0 flex-1 items-center gap-3">
+          <CalendarDaysIcon
+            size={20}
+            strokeWidth={2}
+            aria-hidden
+            className="shrink-0 text-sub"
+          />
+          <input
+            {...input}
+            value={text}
+            readOnly={readOnly}
+            onChange={(e) => {
+              const el = e.currentTarget;
+              const next = readDate(
+                el.value,
+                max,
+                el.selectionStart ?? undefined,
+              );
+              // Written now with the caret put back, React finds nothing to change and leaves the caret.
+              el.value = next.text;
+              el.setSelectionRange(next.caret, next.caret);
+              setText(next.text);
+              onValue(next.iso);
+            }}
+            inputMode="numeric"
+            placeholder="2024.03.02"
+            aria-invalid={bad || undefined}
+            aria-describedby={
+              bad
+                ? `${input["aria-describedby"]} ${errorId}`
+                : input["aria-describedby"]
+            }
+            className="tnum h-full min-w-0 flex-1 bg-transparent text-[16px] font-medium text-ink outline-none placeholder:text-disabled"
+          />
+        </label>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            aria-label="달력에서 고르기"
+            disabled={readOnly}
+            className="grid size-10 shrink-0 place-items-center rounded-full text-sub outline-none hover:bg-line focus-visible:ring-2 focus-visible:ring-ink data-popup-open:bg-line"
+          >
+            <ChevronDownIcon size={20} strokeWidth={2} aria-hidden />
+          </PopoverTrigger>
+          <MetOnCalendar
+            value={value}
+            max={max}
+            onPick={(iso) => {
+              setText(iso.replaceAll("-", "."));
+              onValue(iso);
+              setOpen(false);
+            }}
+          />
+        </Popover>
+      </div>
+      {bad && (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-2 text-[13px] font-semibold text-error"
+        >
+          {problem === "late"
+            ? "오늘까지만 고를 수 있어"
+            : problem === "early"
+              ? "1990년부터 고를 수 있어"
+              : "날짜를 다시 확인해줘"}
+        </p>
+      )}
+    </>
   );
 }
 

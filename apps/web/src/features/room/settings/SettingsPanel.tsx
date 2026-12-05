@@ -11,10 +11,13 @@ import {
   UserMinusIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { IconButton } from "@/features/ui/controls";
+import { todayKst } from "@/features/ui/date";
 import { ConfirmDialog } from "@/features/ui/feedback";
 import { josa } from "@/features/ui/josa";
+import { MetOnCalendar } from "@/features/ui/MetOnCalendar";
 import { GhostMark, Name } from "@/features/ui/marks";
 import { api, auth } from "@/lib/api";
 import { dropToken, personalLink } from "@/lib/session";
@@ -46,7 +49,7 @@ export function SettingsPanel({
     setSeenMetOn(room.metOn);
     setMetOn(null);
   }
-  const dateInput = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
   const me = mine(room);
   const them = partner(room);
   const b = them?.nickname;
@@ -99,23 +102,24 @@ export function SettingsPanel({
           <p className="tnum text-[40px] leading-tight font-extrabold tracking-[-0.03em]">
             {shown}
           </p>
-          <IconButton
-            label="처음 만난 날 수정"
-            onClick={() => dateInput.current?.showPicker?.()}
-            className="mb-1 bg-white"
-          >
-            <PencilIcon size={18} strokeWidth={2} />
-          </IconButton>
-          <input
-            ref={dateInput}
-            type="date"
-            tabIndex={-1}
-            aria-hidden
-            className="sr-only"
-            max={new Date().toLocaleDateString("sv-SE")}
-            value={metOn ?? room.metOn}
-            onChange={(e) => pickDate(e.target.value)}
-          />
+          {/* The 바꾸기 row below opens this one too, anchored here. */}
+          <Popover open={picking} onOpenChange={setPicking}>
+            <PopoverTrigger
+              render={
+                <IconButton label="처음 만난 날 수정" className="mb-1 bg-white">
+                  <PencilIcon size={18} strokeWidth={2} />
+                </IconButton>
+              }
+            />
+            <MetOnCalendar
+              value={metOn ?? room.metOn}
+              max={todayKst()}
+              onPick={(iso) => {
+                setPicking(false);
+                pickDate(iso);
+              }}
+            />
+          </Popover>
         </div>
         <p className="mt-1 text-[13px] font-medium text-sub">
           이날 전은 '마주칠 뻔한 순간', 후는 '만난 뒤 우리 기록'이에요
@@ -154,7 +158,7 @@ export function SettingsPanel({
         <Row
           icon={<CalendarHeartIcon size={20} strokeWidth={2} />}
           label="처음 만난 날 바꾸기"
-          onClick={() => dateInput.current?.showPicker?.()}
+          onClick={() => setPicking(true)}
         />
         <Row
           icon={<LinkIcon size={20} strokeWidth={2} />}
