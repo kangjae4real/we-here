@@ -15,15 +15,11 @@ import {
   useId,
   useState,
 } from "react";
-import { ko } from "react-day-picker/locale";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Button, IconButton, LinkBox, TextField } from "@/features/ui/controls";
+import { MIN_MET_ON, readDate } from "@/features/ui/date";
 import { Toast } from "@/features/ui/feedback";
+import { MetOnCalendar } from "@/features/ui/MetOnCalendar";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
 import {
   easeOut,
@@ -35,7 +31,6 @@ import {
 import { ApiError, api, auth, type CreateRoomResponse } from "@/lib/api";
 import { getToken, inviteLink, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { MIN_MET_ON, readDate } from "./date";
 import { Onboard } from "./Onboard";
 
 const STEPS = [
@@ -347,9 +342,6 @@ function DateField({
   const [open, setOpen] = useState(false);
   const typed = text.replaceAll(".", "-");
   const bad = typed.length === 10 && !value;
-  const selected = value ? new Date(`${value}T00:00`) : undefined;
-  const last = new Date(`${max}T00:00`);
-  const first = new Date(`${MIN_MET_ON}T00:00`);
 
   return (
     <>
@@ -392,31 +384,15 @@ function DateField({
           >
             <ChevronDownIcon size={20} strokeWidth={2} aria-hidden />
           </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            sideOffset={10}
-            className="w-auto rounded-[20px] p-3 shadow-soft ring-line"
-          >
-            <Calendar
-              mode="single"
-              required
-              autoFocus
-              locale={ko}
-              captionLayout="dropdown"
-              startMonth={first}
-              endMonth={last}
-              disabled={[{ before: first }, { after: last }]}
-              selected={selected}
-              defaultMonth={selected ?? last}
-              onSelect={(day) => {
-                const iso = day.toLocaleDateString("sv-SE");
-                setText(iso.replaceAll("-", "."));
-                onValue(iso);
-                setOpen(false);
-              }}
-              className="p-0 [--cell-size:--spacing(10)]"
-            />
-          </PopoverContent>
+          <MetOnCalendar
+            value={value}
+            max={max}
+            onPick={(iso) => {
+              setText(iso.replaceAll("-", "."));
+              onValue(iso);
+              setOpen(false);
+            }}
+          />
         </Popover>
       </div>
       {bad && (
