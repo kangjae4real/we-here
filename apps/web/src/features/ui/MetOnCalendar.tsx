@@ -21,6 +21,7 @@ export function MetOnCalendar({
   const last = new Date(`${max}T00:00`);
   return (
     <PopoverContent
+      aria-label="처음 만난 날 고르기"
       align="end"
       sideOffset={10}
       className="w-auto rounded-[20px] p-3 shadow-soft ring-line"

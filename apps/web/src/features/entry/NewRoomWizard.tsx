@@ -17,7 +17,7 @@ import {
 } from "react";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Button, IconButton, LinkBox, TextField } from "@/features/ui/controls";
-import { MIN_MET_ON, readDate } from "@/features/ui/date";
+import { readDate, todayKst } from "@/features/ui/date";
 import { Toast } from "@/features/ui/feedback";
 import { MetOnCalendar } from "@/features/ui/MetOnCalendar";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
@@ -257,8 +257,7 @@ export function NewRoomWizard() {
                       readOnly={sent === step}
                       aria-labelledby={field["aria-labelledby"]}
                       aria-describedby={field["aria-describedby"]}
-                      // Today, local time (sv-SE formats as YYYY-MM-DD).
-                      max={new Date().toLocaleDateString("sv-SE")}
+                      max={todayKst()}
                     />
                   )}
                 </div>
@@ -340,12 +339,12 @@ function DateField({
   const errorId = useId();
   const [text, setText] = useState(() => value.replaceAll("-", "."));
   const [open, setOpen] = useState(false);
-  const typed = text.replaceAll(".", "-");
-  const bad = typed.length === 10 && !value;
+  const { problem } = readDate(text, max);
+  const bad = !!problem;
 
   return (
     <>
-      <div
+      <label
         className={cn(
           "flex h-14 w-full items-center gap-3 rounded-[14px] bg-muted pr-2 pl-4 -outline-offset-2 transition-[outline-color] focus-within:outline-2 focus-within:outline-ink",
           bad && "outline-2 outline-error focus-within:outline-error",
@@ -362,7 +361,15 @@ function DateField({
           value={text}
           readOnly={readOnly}
           onChange={(e) => {
-            const next = readDate(e.target.value, max);
+            const el = e.currentTarget;
+            const next = readDate(
+              el.value,
+              max,
+              el.selectionStart ?? undefined,
+            );
+            // Written now with the caret put back, React finds nothing to change and leaves the caret.
+            el.value = next.text;
+            el.setSelectionRange(next.caret, next.caret);
             setText(next.text);
             onValue(next.iso);
           }}
@@ -394,16 +401,16 @@ function DateField({
             }}
           />
         </Popover>
-      </div>
+      </label>
       {bad && (
         <p
           id={errorId}
           role="alert"
           className="mt-2 text-[13px] font-semibold text-error"
         >
-          {typed > max
+          {problem === "late"
             ? "오늘까지만 고를 수 있어"
-            : typed < MIN_MET_ON
+            : problem === "early"
               ? "1990년부터 고를 수 있어"
               : "날짜를 다시 확인해줘"}
         </p>

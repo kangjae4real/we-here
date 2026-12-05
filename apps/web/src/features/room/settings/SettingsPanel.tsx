@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { IconButton } from "@/features/ui/controls";
+import { todayKst } from "@/features/ui/date";
 import { ConfirmDialog } from "@/features/ui/feedback";
 import { josa } from "@/features/ui/josa";
 import { MetOnCalendar } from "@/features/ui/MetOnCalendar";
@@ -112,7 +113,7 @@ export function SettingsPanel({
             />
             <MetOnCalendar
               value={metOn ?? room.metOn}
-              max={new Date().toLocaleDateString("sv-SE")}
+              max={todayKst()}
               onPick={(iso) => {
                 setPicking(false);
                 pickDate(iso);
