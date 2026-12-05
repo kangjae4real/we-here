@@ -27,7 +27,7 @@ export function Landing() {
       >
         우리, 만나기 전에도
         <br />
-        스쳤을까?
+        스쳤을까요?
       </motion.h1>
       <motion.p
         variants={rise}
@@ -35,12 +35,12 @@ export function Landing() {
       >
         사진만 고르면 같은 때 같은 곳에
         <br />
-        있었던 순간을 찾아줄게
+        있었던 순간을 찾아 드려요
       </motion.p>
       <motion.div variants={rise} className="mt-auto pt-8">
         <Button href="/new">우리 방 만들기</Button>
         <p className="mt-3 text-center text-[13px] font-medium text-sub">
-          사진 원본은 서버에 안 올라가
+          사진 원본은 서버에 올라가지 않아요
         </p>
       </motion.div>
     </Onboard>

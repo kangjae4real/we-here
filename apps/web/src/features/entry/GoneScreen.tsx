@@ -10,28 +10,28 @@ import { Onboard } from "./Onboard";
 const COPY = {
   full: {
     Icon: UsersIcon,
-    title: "이 방은 이미 두 명이 꽉 찼어",
-    desc: "둘만의 방이라 더는 못 들어와",
+    title: "이 방은 이미 두 명이 꽉 찼어요",
+    desc: "둘만의 방이라 더는 들어올 수 없어요",
   },
   expired: {
     Icon: HourglassIcon,
-    title: "이 방은 없거나 30일이 지나서 사라졌어",
-    desc: "사진 기록도 함께 지워졌어",
+    title: "이 방은 없거나 30일이 지나서 사라졌어요",
+    desc: "사진 기록도 함께 지워졌어요",
   },
   removed: {
     Icon: UserXIcon,
-    title: "이 방에서 내 자리가 비워졌어",
-    desc: "다시 들어가려면 상대에게 새 초대 링크를 받아줘",
+    title: "이 방에서 내 자리가 비워졌어요",
+    desc: "다시 들어가려면 상대에게 새 초대 링크를 받아 주세요",
   },
   "no-access": {
     Icon: LinkIcon,
-    title: "이 기기에선 열 수 없는 방이야",
-    desc: "초대 링크나 내 개인 링크로 열어줘",
+    title: "이 기기에선 열 수 없는 방이에요",
+    desc: "초대 링크나 내 개인 링크로 열어 주세요",
   },
   "invite-invalid": {
     Icon: LinkIcon,
-    title: "초대 링크가 바뀌었어",
-    desc: "상대에게 새 초대 링크를 받아줘",
+    title: "초대 링크가 바뀌었어요",
+    desc: "상대에게 새 초대 링크를 받아 주세요",
   },
 };
 

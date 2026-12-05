@@ -48,8 +48,8 @@ export function ReplayPanel({
         <div className="mt-6 md:mt-[120px]">
           <EmptyBlock
             icon={<SparkleIcon size={24} strokeWidth={2} />}
-            title="아쉽게 마주칠 뻔한 순간은 없었어"
-            desc={`대신 같은 곳에 다른 날 있었던 기록이 ${room.samePlaceCount}개야`}
+            title="아쉽게 마주칠 뻔한 순간은 없었어요"
+            desc={`대신 같은 곳에 다른 날 있었던 기록이 ${room.samePlaceCount}개 있어요`}
           >
             <Button
               onClick={() => {
@@ -90,7 +90,7 @@ export function ReplayPanel({
       </div>
       {!replay.moment && (
         <p className="mt-4 text-center text-[13px] font-medium text-sub">
-          재생을 누르면 첫 마주칠 뻔한 순간까지 가
+          재생을 누르면 첫 마주칠 뻔한 순간까지 가요
         </p>
       )}
     </>

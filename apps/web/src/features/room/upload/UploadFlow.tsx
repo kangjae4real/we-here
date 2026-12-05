@@ -107,13 +107,13 @@ export function UploadFlow({
                 setFailed(
                   end === "retry"
                     ? {
-                        text: "사진을 못 올렸어. 다시 해볼까?",
+                        text: "사진을 올리지 못했어요. 다시 해볼까요?",
                         action: "다시 시도",
                         onAction: () => read(files),
                       }
                     : end === "insecure"
-                      ? { text: "사진은 https 주소에서만 올릴 수 있어" }
-                      : { text: "사진을 못 올렸어" },
+                      ? { text: "사진은 https 주소에서만 올릴 수 있어요" }
+                      : { text: "사진을 올리지 못했어요" },
                 );
               }}
             />
@@ -165,12 +165,12 @@ function Pick({
       </p>
       <h2 className="text-[22px] leading-snug font-bold">
         사진이 많을수록
-        <br />더 많이 찾아줘
+        <br />더 많이 찾아 드려요
       </h2>
       <p className="mt-2 mb-5 text-[14px] leading-normal font-medium text-sub">
         특히 <span className="tnum font-semibold text-ink">{firstMet}</span>{" "}
-        전에 찍은 사진에서 마주칠 뻔한 순간이 나와. 여행, 맛집, 출퇴근길까지 몇
-        년 치를 한꺼번에 골라도 돼.
+        전에 찍은 사진에서 마주칠 뻔한 순간이 나와요. 여행, 맛집, 출퇴근길까지
+        몇 년 치를 한꺼번에 골라도 돼요.
       </p>
       <motion.label
         {...press}
@@ -194,7 +194,7 @@ function Pick({
         <span className="text-[18px] font-bold">사진 고르기</span>
         <span className="tnum text-[13px] font-semibold text-ink/70">
           {mine > 0
-            ? `지금 ${count(mine)}장 · ${count(left)}장 더 올릴 수 있어`
+            ? `지금 ${count(mine)}장 · ${count(left)}장 더 올릴 수 있어요`
             : `한 번에 여러 장, 최대 ${count(limit)}장까지`}
         </span>
       </motion.label>
@@ -208,7 +208,7 @@ function Pick({
           <div className="flex-1">
             <p className="text-[14px] font-semibold">아이폰이라면 꼭!</p>
             <p className="mt-0.5 text-[14px] leading-normal font-medium text-sub">
-              사진 고를 때 '옵션' → '위치 포함'을 켜줘
+              사진 고를 때 '옵션' → '위치 포함'을 켜 주세요
             </p>
           </div>
         </div>
@@ -224,7 +224,7 @@ function Pick({
         </div>
       </div>
       <p className="mt-4 text-center text-[13px] font-medium text-sub">
-        위치와 시각만 읽고, 원본은 폰에 남아
+        위치와 시각만 읽고, 원본은 폰에 남아요
       </p>
     </>
   );
@@ -406,7 +406,7 @@ function Reading({
         })}
       </ul>
       <p className="mt-5 text-center text-[13px] font-medium text-sub">
-        창을 닫지 말고 잠깐만 기다려줘
+        창을 닫지 말고 잠깐만 기다려 주세요
       </p>
     </>
   );
@@ -455,10 +455,10 @@ function Result({
           />
           <div>
             <p className="text-[14px] font-bold">
-              위치 없는 사진이 많아 ({Math.round(noLocation * 100)}%)
+              위치 없는 사진이 많아요 ({Math.round(noLocation * 100)}%)
             </p>
             <p className="mt-0.5 text-[13px] leading-normal font-medium text-sub">
-              '위치 포함'을 켜고 다시 골라볼래?
+              '위치 포함'을 켜고 다시 골라 볼래요?
             </p>
             <button
               type="button"
@@ -499,7 +499,7 @@ function Result({
           <div className="flex-1">
             <p className="text-[16px] font-medium">촬영 시각 없음</p>
             <p className="mt-0.5 text-[13px] leading-normal font-medium text-sub">
-              스크린샷이나 메신저에서 저장한 사진이야
+              스크린샷이나 메신저에서 저장한 사진이에요
             </p>
           </div>
           <span className="tnum text-[16px] font-bold">{upload.noTime}장</span>
@@ -514,7 +514,7 @@ function Result({
             <div className="flex-1">
               <p className="text-[16px] font-medium">읽을 수 없는 사진</p>
               <p className="mt-0.5 text-[13px] leading-normal font-medium text-sub">
-                파일이 손상됐거나 형식이 맞지 않아
+                파일이 손상됐거나 형식이 맞지 않아요
               </p>
             </div>
             <span className="tnum text-[16px] font-bold">
@@ -531,10 +531,10 @@ function Result({
       >
         <SearchIcon size={22} strokeWidth={2} className="shrink-0" />
         <div>
-          <p className="text-[14px] font-bold">더 올릴수록 더 많이 찾아</p>
+          <p className="text-[14px] font-bold">더 올릴수록 더 많이 찾아요</p>
           <p className="mt-0.5 text-[13px] leading-normal font-medium text-sub">
             <span className="tnum">{firstMet}</span> 전 사진이 많을수록 마주칠
-            뻔한 순간을 찾을 가능성이 커져
+            뻔한 순간을 찾을 가능성이 커져요
           </p>
         </div>
       </motion.div>

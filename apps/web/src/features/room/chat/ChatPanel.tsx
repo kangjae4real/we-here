@@ -78,7 +78,7 @@ export function ChatPanel({
     if (!pending || chat.typing || chat.limited) return;
     if (chat.consent === "partner") {
       setNotice({
-        text: `${them?.nickname ?? "상대"}도 AI에게 묻기를 켜면 바로 물어볼게`,
+        text: `${them?.nickname ?? "상대"}도 AI에게 묻기를 켜면 바로 물어볼게요`,
       });
       return;
     }
@@ -100,13 +100,13 @@ export function ChatPanel({
       behavior: "smooth",
       block: "nearest",
     });
-    setNotice({ text: "아래에서 'AI에게 묻기 켜기'를 누르면 바로 물어볼게" });
+    setNotice({ text: "아래에서 'AI에게 묻기 켜기'를 누르면 바로 물어볼게요" });
   }
 
   async function allow() {
     setAllowing(true);
     const ok = await chat.allowAi();
-    if (!ok) setNotice({ text: "못 켰어. 다시 해볼래?" });
+    if (!ok) setNotice({ text: "켜지 못했어요. 다시 해볼래요?" });
     setAllowing(false);
     return ok;
   }
@@ -185,11 +185,11 @@ export function ChatPanel({
         >
           <p className="flex items-center gap-1.5 text-[15px] font-bold">
             <SparklesIcon size={18} strokeWidth={2} className="shrink-0" />둘 다
-            켜야 AI에게 물어볼 수 있어
+            켜야 AI에게 물어볼 수 있어요
           </p>
           <p className="mt-1 text-[13px] leading-normal font-medium text-sub">
-            동네 이름, 날짜와 시각, 거리 요약이 AI 제공자에게 전송돼. 사진과
-            정확한 좌표는 보내지 않아
+            동네 이름, 날짜와 시각, 거리 요약이 AI 제공자에게 전송돼요. 사진과
+            정확한 좌표는 보내지 않아요
           </p>
           <Button
             size="md"
@@ -211,8 +211,8 @@ export function ChatPanel({
           </p>
           <p className="mt-1 text-[13px] leading-normal font-medium text-sub">
             {them
-              ? `${them.nickname}도 AI에게 묻기를 켜면 물어볼 수 있어`
-              : "상대가 들어와서 AI에게 묻기를 켜면 물어볼 수 있어"}
+              ? `${them.nickname}도 AI에게 묻기를 켜면 물어볼 수 있어요`
+              : "상대가 들어와서 AI에게 묻기를 켜면 물어볼 수 있어요"}
           </p>
         </motion.div>
       ) : (
@@ -224,8 +224,8 @@ export function ChatPanel({
             <HourglassIcon size={20} strokeWidth={2} className="shrink-0" />
             <p className="text-[14px] font-semibold">
               {chat.limited === "day"
-                ? "오늘은 여기까지! 내일 또 이야기하자"
-                : `이번 1시간은 여기까지! ${until}부터 다시 물어볼 수 있어`}
+                ? "오늘은 여기까지예요! 내일 또 이야기해요"
+                : `이번 1시간은 여기까지! ${until}부터 다시 물어볼 수 있어요`}
             </p>
           </motion.div>
         )
@@ -243,12 +243,12 @@ export function ChatPanel({
           aria-label="우리 기록에 대해 물어볼 내용"
           placeholder={
             chat.consent
-              ? "둘 다 AI에게 묻기를 켜면 물어볼 수 있어"
+              ? "둘 다 AI에게 묻기를 켜면 물어볼 수 있어요"
               : chat.limited === "day"
-                ? "내일 다시 물어볼 수 있어"
+                ? "내일 다시 물어볼 수 있어요"
                 : chat.limited
-                  ? `${until}부터 다시 물어볼 수 있어`
-                  : "우리 기록에 대해 물어봐"
+                  ? `${until}부터 다시 물어볼 수 있어요`
+                  : "우리 기록에 대해 물어보세요"
           }
           enterKeyHint="send"
           maxLength={200}
