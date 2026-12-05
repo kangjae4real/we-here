@@ -27,12 +27,12 @@ import {
 const POLL_MS = 3_000;
 /** After a failed history load. */
 const RETRY_MS = 5_000;
-const FAILED = "답을 못 가져왔어. 다시 물어봐줄래?";
-const CUT = "답변이 중간에 끊겼어";
-const TRUNCATED = "답변이 길어서 잘렸어";
-const BUSY = "상대가 묻고 있어. 답이 끝나면 물어봐줘";
-const OFF = "지금은 AI에게 물어볼 수 없어";
-const INVALID = "이 질문은 보낼 수 없어. 다르게 물어봐줄래?";
+const FAILED = "답을 가져오지 못했어요. 다시 물어봐 줄래요?";
+const CUT = "답변이 중간에 끊겼어요";
+const TRUNCATED = "답변이 길어서 잘렸어요";
+const BUSY = "상대가 묻고 있어요. 답이 끝나면 물어봐 주세요";
+const OFF = "지금은 AI에게 물어볼 수 없어요";
+const INVALID = "이 질문은 보낼 수 없어요. 다르게 물어봐 줄래요?";
 
 /**
  * The room's shared chat (09). History loads when the room poll shows a message we don't have,

@@ -6,7 +6,6 @@ import { useEffect, useId, useState } from "react";
 import { other, type Who } from "@/features/room/model";
 import { RoomLoading } from "@/features/room/RoomLoading";
 import { Button, TextField } from "@/features/ui/controls";
-import { josa } from "@/features/ui/josa";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
 import { rise } from "@/features/ui/motion";
 import { ApiError, api, type InvitePreview as Preview } from "@/lib/api";
@@ -135,8 +134,8 @@ function JoinForm({
       setBusy(false);
       setError(
         e instanceof ApiError && e.code === "rate_limited"
-          ? "잠깐 너무 많이 시도했어. 조금 뒤에 다시 해줘"
-          : "들어가지 못했어. 다시 해볼래?",
+          ? "잠깐 너무 많이 시도했어요. 조금 뒤에 다시 해 주세요"
+          : "들어가지 못했어요. 다시 해볼래요?",
       );
     }
   }
@@ -172,7 +171,7 @@ function JoinForm({
             <span className={host === "a" ? "text-a" : "text-b"}>
               {inviter}
             </span>
-            {josa(inviter, "이", "가")} 너를 초대했어
+            님이 초대했어요
           </p>
           <h1 className="mt-1 text-[32px] leading-[1.3] font-extrabold">
             {preview.name}
@@ -183,7 +182,7 @@ function JoinForm({
             htmlFor={`${id}-nick`}
             className="mb-2 block text-[14px] font-semibold"
           >
-            너는 뭐라고 부를까?
+            뭐라고 불러 드릴까요?
           </label>
           <TextField
             id={`${id}-nick`}
@@ -200,7 +199,7 @@ function JoinForm({
             id={`${id}-hint`}
             className="mt-2 text-[13px] font-medium text-sub"
           >
-            너는 {me === "a" ? "초록 동그라미" : "주황 마름모"}로 표시돼
+            {me === "a" ? "초록 동그라미" : "주황 마름모"}로 표시돼요
           </p>
           {error && (
             <p
@@ -213,7 +212,7 @@ function JoinForm({
         </div>
         <div className="mt-auto pt-8">
           <p className="mb-3 text-center text-[13px] font-medium text-sub">
-            이미 들어간 적 있다면 내 개인 링크로 열어줘
+            이미 들어간 적 있다면 내 개인 링크로 열어 주세요
           </p>
           <Button type="submit" disabled={!nick.trim() || busy}>
             {busy ? "들어가는 중…" : "입장하기"}

@@ -66,8 +66,8 @@ function Records({
       <div className="pt-6 md:pt-[180px]">
         <EmptyBlock
           icon={<ImagePlusIcon size={24} strokeWidth={2} />}
-          title="아직 사진이 없어"
-          desc="첫 사진을 올려볼래?"
+          title="아직 사진이 없어요"
+          desc="첫 사진을 올려 볼까요?"
         >
           <Button onClick={onUpload}>사진 고르기</Button>
         </EmptyBlock>
@@ -116,8 +116,8 @@ function Records({
       <PhotoGrid room={room} onDelete={setDoomed} />
       <ConfirmDialog
         open={doomed !== null}
-        title="이 사진을 지울까?"
-        desc="지도와 마주칠 뻔한 순간에서도 빠져."
+        title="이 사진을 지울까요?"
+        desc="지도와 마주칠 뻔한 순간에서도 빠져요."
         confirm="지우기"
         danger
         onCancel={() => setDoomed(null)}
@@ -128,9 +128,9 @@ function Records({
           try {
             await api.photos.deletePhoto(room.id, id, auth(session.token));
             session.refresh();
-            notify({ text: "사진을 지웠어" });
+            notify({ text: "사진을 지웠어요" });
           } catch {
-            notify({ text: "못 지웠어. 다시 해볼래?" });
+            notify({ text: "지우지 못했어요. 다시 해볼래요?" });
           }
         }}
       />
@@ -246,10 +246,10 @@ function SaveLink({
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      notify({ text: "내 링크를 복사했어. 카톡 나와의 채팅에 보내 둬" });
+      notify({ text: "내 링크를 복사했어요. 카톡 나와의 채팅에 보내 두세요" });
       done();
     } catch {
-      notify({ text: "복사가 안 됐어. 링크를 길게 눌러 복사해줘" });
+      notify({ text: "복사하지 못했어요. 링크를 길게 눌러 복사해 주세요" });
     }
   }
 
@@ -258,11 +258,11 @@ function SaveLink({
       {!saved && (
         <div className="mb-4 rounded-[20px] bg-butter-soft p-4">
           <p className="flex items-center gap-1.5 text-[14px] font-bold">
-            <KeyRoundIcon size={18} strokeWidth={2} /> 내 링크를 저장해줘
+            <KeyRoundIcon size={18} strokeWidth={2} /> 내 링크를 저장해 두세요
           </p>
           <p className="mt-1 text-[13px] leading-normal font-medium text-sub">
-            이 방은 이 브라우저에서만 열려. 다른 폰이나 브라우저에서 이어하려면
-            이 링크로 열어줘
+            이 방은 이 브라우저에서만 열려요. 다른 폰이나 브라우저에서
+            이어하려면 이 링크로 열어 주세요
           </p>
           <div className="mt-3">
             <LinkBox url={url.replace(/^https?:\/\//, "")} onCopy={copy} />
@@ -272,12 +272,12 @@ function SaveLink({
             onClick={() => {
               done();
               notify({
-                text: "아래 '내 링크 복사'에서 언제든 다시 복사할 수 있어",
+                text: "아래 '내 링크 복사'에서 언제든 다시 복사할 수 있어요",
               });
             }}
             className="mt-2 text-[13px] font-semibold text-sub underline underline-offset-4"
           >
-            나중에 할게
+            나중에 할게요
           </button>
         </div>
       )}
@@ -310,10 +310,10 @@ function Waiting({ room }: { room: Room }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setNotice({ text: "링크를 복사했어" });
+      setNotice({ text: "링크를 복사했어요" });
     } catch {
       // No clipboard (plain-http LAN testing) or permission denied.
-      setNotice({ text: "복사가 안 됐어. 링크를 길게 눌러 복사해줘" });
+      setNotice({ text: "복사하지 못했어요. 링크를 길게 눌러 복사해 주세요" });
     }
   }
 
@@ -333,10 +333,10 @@ function Waiting({ room }: { room: Room }) {
       <span className="mb-4 grid size-14 place-items-center">
         <GhostMark className="size-10 rounded-[11px]" />
       </span>
-      <p className="text-[18px] font-bold">상대가 아직 안 들어왔어</p>
+      <p className="text-[18px] font-bold">상대가 아직 안 들어왔어요</p>
       <p className="mt-1.5 text-[14px] font-medium text-sub">
         들어오면 {other(room.me) === "b" ? "주황 마름모" : "초록 동그라미"}가
-        지도에 생겨
+        지도에 생겨요
       </p>
       <div className="mt-6 w-full">
         <LinkBox url={url.replace(/^https?:\/\//, "")} onCopy={copy} />

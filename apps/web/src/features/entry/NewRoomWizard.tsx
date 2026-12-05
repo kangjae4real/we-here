@@ -31,9 +31,9 @@ import { cn } from "@/lib/utils";
 import { Onboard } from "./Onboard";
 
 const STEPS = [
-  { q: "방 이름 지어줘", hint: "둘만 알아보면 돼" },
-  { q: "너는 뭐라고 부를까?", hint: "상대에게 이 이름으로 보여" },
-  { q: "우리 처음 만난 날은?", hint: "이날 전의 순간을 찾아볼게" },
+  { q: "방 이름을 지어 주세요", hint: "둘만 알아보면 돼요" },
+  { q: "뭐라고 불러 드릴까요?", hint: "상대에게 이 이름으로 보여요" },
+  { q: "우리가 처음 만난 날은 언제예요?", hint: "이날 전의 순간을 찾아볼게요" },
 ] as const;
 
 /** Forward slides in from the right, back from the left. */
@@ -185,10 +185,10 @@ export function NewRoomWizard() {
                   setSent(-1);
                   setError(
                     created && keep
-                      ? "날짜를 못 바꿨어. 다시 해볼래?"
+                      ? "날짜를 바꾸지 못했어요. 다시 해볼래요?"
                       : err instanceof ApiError && err.code === "rate_limited"
-                        ? "방을 너무 많이 만들었어. 조금 뒤에 다시 해줘"
-                        : "방을 못 만들었어. 다시 해볼래?",
+                        ? "방을 너무 많이 만들었어요. 조금 뒤에 다시 해 주세요"
+                        : "방을 만들지 못했어요. 다시 해볼래요?",
                   );
                   return;
                 }
@@ -423,10 +423,10 @@ function Invite({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      setToast("링크를 복사했어");
+      setToast("링크를 복사했어요");
       return true;
     } catch {
-      setToast("복사가 안 됐어. 링크를 길게 눌러 복사해줘");
+      setToast("복사하지 못했어요. 링크를 길게 눌러 복사해 주세요");
       return false;
     }
   };
@@ -447,9 +447,9 @@ function Invite({
 
   return (
     <>
-      <h1 className="text-[22px] font-bold">이제 상대를 불러줘</h1>
+      <h1 className="text-[22px] font-bold">이제 상대를 불러 주세요</h1>
       <p className="mt-1 text-[14px] font-medium text-sub">
-        링크를 받은 한 명만 들어올 수 있어
+        링크를 받은 한 명만 들어올 수 있어요
       </p>
       <div className="mt-8 flex flex-col gap-3">
         <LinkBox url={url.replace(/^https?:\/\//, "")} onCopy={copy} />
@@ -489,7 +489,7 @@ function Invite({
           </span>
         </div>
         <p className="mt-4 text-[14px] font-semibold text-sub">
-          상대가 들어오길 기다리는 중…
+          상대가 들어오길 기다리는 중이에요…
         </p>
       </div>
       <div className="mt-auto pt-6">

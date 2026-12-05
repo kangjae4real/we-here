@@ -70,7 +70,7 @@ function Card({ room, replay, i }: { room: Room; replay: Replay; i: number }) {
         </motion.div>
       </div>
       <h2 id={`${id}-title`} className="mt-4 text-center text-[22px] font-bold">
-        우리 여기서 마주칠 뻔했어!
+        우리 여기서 마주칠 뻔했어요!
       </h2>
       <div className="mt-4 grid grid-cols-[1fr_1px_1fr] items-center">
         <Stat value={m.distanceM} unit="m" label="거리" />
@@ -91,7 +91,7 @@ function Card({ room, replay, i }: { room: Room; replay: Replay; i: number }) {
           {last ? "처음부터 다시 보기" : "다음 순간 보기"}
         </Button>
         <Button kind="text" size="md" onClick={replay.exploreHere}>
-          여기서 더 둘러볼래
+          여기서 더 둘러볼게요
         </Button>
       </div>
     </motion.section>

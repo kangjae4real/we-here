@@ -23,7 +23,7 @@ import type { Session } from "../contract";
 import { mine, other, partner, type Room } from "../model";
 import { FloatingToast, type Notice, Row } from "../shell/chrome";
 
-const FAILED: Notice = { text: "못 바꿨어. 다시 해볼래?" };
+const FAILED: Notice = { text: "바꾸지 못했어요. 다시 해볼래요?" };
 
 /** 10 방 설정, with the 10a 자리 비우기 / 10b 방 나가기 confirms. */
 export function SettingsPanel({
@@ -80,10 +80,10 @@ export function SettingsPanel({
     try {
       await navigator.clipboard.writeText(personalLink(room.id, session.token));
       setNotice({
-        text: "내 링크를 복사했어. 다른 기기에서 열면 이어서 할 수 있어",
+        text: "내 링크를 복사했어요. 다른 기기에서 열면 이어서 할 수 있어요",
       });
     } catch {
-      setNotice({ text: "복사가 안 됐어. 다시 해볼래?" });
+      setNotice({ text: "복사하지 못했어요. 다시 해볼래요?" });
     }
   }
 
@@ -118,7 +118,7 @@ export function SettingsPanel({
           />
         </div>
         <p className="mt-1 text-[13px] font-medium text-sub">
-          이날 전은 '마주칠 뻔한 순간', 후는 '만난 뒤 우리 기록'이야
+          이날 전은 '마주칠 뻔한 순간', 후는 '만난 뒤 우리 기록'이에요
         </p>
       </div>
 
@@ -144,7 +144,7 @@ export function SettingsPanel({
           ) : (
             <>
               <GhostMark className="size-2.5 rounded-[3px]" />
-              <span className="text-sub">아직 안 왔어</span>
+              <span className="text-sub">아직 안 왔어요</span>
             </>
           )}
         </span>
@@ -174,7 +174,7 @@ export function SettingsPanel({
                     { aiConsent: false },
                     auth(session.token),
                   ),
-                { text: "AI에게 묻기를 껐어" },
+                { text: "AI에게 묻기를 껐어요" },
               )
             }
           />
@@ -204,14 +204,15 @@ export function SettingsPanel({
       <div className="mt-5 flex items-center gap-2 rounded-[14px] bg-muted px-4 py-3">
         <ClockIcon size={18} strokeWidth={2} className="text-sub" />
         <p className="tnum text-[14px] font-medium text-sub">
-          이 방은 <b className="font-bold text-ink">{room.expires}</b>에 사라져
+          이 방은 <b className="font-bold text-ink">{room.expires}</b>에
+          사라져요
         </p>
       </div>
 
       <ConfirmDialog
         open={confirm === "clear"}
-        title={`${b} 자리를 비울까?`}
-        desc={`${b}${josa(b ?? "", "이", "가")} 올린 사진과 채팅 기록이 같이 지워져.`}
+        title={`${b} 자리를 비울까요?`}
+        desc={`${b}${josa(b ?? "", "이", "가")} 올린 사진과 채팅 기록이 같이 지워져요.`}
         confirm="비우기"
         danger
         onCancel={() => setConfirm(null)}
@@ -221,14 +222,14 @@ export function SettingsPanel({
           await change(
             () =>
               api.rooms.removePartner(room.id, them.id, auth(session.token)),
-            { text: "자리를 비웠어. 새 초대 링크로 다시 부를 수 있어" },
+            { text: "자리를 비웠어요. 새 초대 링크로 다시 부를 수 있어요" },
           );
         }}
       />
       <ConfirmDialog
         open={confirm === "photos"}
-        title="내 사진을 모두 지울까?"
-        desc={`올린 사진 ${me.photoCount}장이 지도와 마주칠 뻔한 순간에서 빠져. 방과 채팅은 그대로야.`}
+        title="내 사진을 모두 지울까요?"
+        desc={`올린 사진 ${me.photoCount}장이 지도와 마주칠 뻔한 순간에서 빠져요. 방과 채팅은 그대로예요.`}
         confirm="지우기"
         danger
         onCancel={() => setConfirm(null)}
@@ -237,14 +238,14 @@ export function SettingsPanel({
           if (busy) return;
           await change(
             () => api.photos.deleteMyPhotos(room.id, auth(session.token)),
-            { text: "내 사진을 모두 지웠어" },
+            { text: "내 사진을 모두 지웠어요" },
           );
         }}
       />
       <ConfirmDialog
         open={confirm === "leave"}
-        title="방에서 나갈래?"
-        desc="내가 올린 사진과 채팅 기록이 모두 지워져."
+        title="방에서 나갈까요?"
+        desc="내가 올린 사진과 채팅 기록이 모두 지워져요."
         confirm="나가기"
         danger
         onCancel={() => setConfirm(null)}
