@@ -5,6 +5,8 @@ import {
   LLM_ADAPTERS,
   type LlmProviderName,
   type LlmSettings,
+  parseServiceAccount,
+  vertexBaseUrl,
 } from './chat/llm.js';
 import {
   GEOCODERS,
@@ -107,6 +109,14 @@ export function readConfig(
       if (missing.length) {
         return { ok: false, reason: `${missing.join(', ')} not set for ${provider}` };
       }
+    }
+    if (provider === 'vertex') {
+      const sa = parseServiceAccount(settings.apiKey);
+      if (!sa) {
+        return { ok: false, reason: 'LLM_API_KEY is not a service account key (JSON or base64 JSON) for vertex' };
+      }
+      settings.baseUrl =
+        optional('LLM_BASE_URL') || vertexBaseUrl(sa.project_id, optional('LLM_VERTEX_LOCATION') || 'global');
     }
     return { ok: true, provider, settings };
   })();

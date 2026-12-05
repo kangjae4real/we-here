@@ -190,9 +190,10 @@ pnpm --filter api test:e2e
 | `CHAT_DAILY_LIMIT` | `500` | 서비스 전체 하루(KST) AI 답변 수 |
 | `GEOCODER` | `none` | 장소 이름. `none` 이름 없음 / `fake` 가짜 이름 / `naver` 네이버 역지오코딩 |
 | `NCP_CLIENT_ID`, `NCP_CLIENT_SECRET` | | `GEOCODER=naver`일 때 필수 (NCP Maps) |
-| `LLM_PROVIDER` | (없음) | `fake` 또는 `openai-compatible`. 비워 두면 서버는 뜨지만 채팅이 503 `server_misconfigured`를 줍니다 |
-| `LLM_MODEL`, `LLM_API_KEY` | | `openai-compatible`일 때 필수 |
-| `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI 호환 엔드포인트 주소 |
+| `LLM_PROVIDER` | (없음) | `fake`, `openai-compatible`, `vertex` 중 하나. 비워 두면 서버는 뜨지만 채팅이 503 `server_misconfigured`를 줍니다 |
+| `LLM_MODEL`, `LLM_API_KEY` | | `openai-compatible`, `vertex`일 때 필수. `vertex`는 모델을 `google/gemini-2.5-flash`처럼 쓰고, 키 자리에 서비스 계정 키 파일(역할 `roles/aiplatform.user`)의 JSON을 한 줄로 또는 base64로 넣습니다. 서버가 이 키로 1시간짜리 액세스 토큰을 받아 쓰고 만료 5분 전에 새로 받습니다 |
+| `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI 호환 엔드포인트 주소. `vertex`는 키의 `project_id`로 Vertex AI 주소를 만듭니다 |
+| `LLM_VERTEX_LOCATION` | `global` | `vertex` 전용. 리전(`asia-northeast3` 등). 최신 Gemini 모델은 `global`에만 있을 수 있습니다 |
 | `LLM_REASONING_EFFORT` | (없음) | 설정하면 `reasoning_effort`로 보냅니다. 생각하는 모델(Gemini 3.x 등)은 숨은 추론에 출력 한도를 써서 답이 잘리므로 `minimal`을 권합니다 (`none`은 모델에 따라 400으로 거부됩니다) |
 | `LLM_FIRST_TOKEN_TIMEOUT_MS` | `30000` | 첫 응답까지 기다리는 시간 |
 | `LLM_IDLE_TIMEOUT_MS` | `15000` | 응답 조각 사이에 기다리는 시간 |

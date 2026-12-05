@@ -1,3 +1,4 @@
+import { createSign } from 'node:crypto';
 import type { HistoryTurn } from '../core/chat.js';
 
 export interface LlmRequest {
@@ -126,18 +127,25 @@ interface CompletionChunk {
   choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
 }
 
-function openAiCompatible(s: LlmSettings): LlmProvider {
+/** The bearer for one request: a fixed API key, or a short-lived access token. */
+type Credential = (signal: AbortSignal) => Promise<string>;
+
+function openAiCompatible(
+  s: LlmSettings,
+  credential: Credential = async () => s.apiKey,
+): LlmProvider {
   return {
     async *stream(req, signal) {
       const fail = (e: unknown): never => {
         if (e instanceof LlmError || signal.aborted) throw e;
         throw new LlmError('upstream_error', String(e));
       };
+      const bearer = await credential(signal).catch(fail);
       const res = await fetch(`${s.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         signal,
         headers: {
-          authorization: `Bearer ${s.apiKey}`,
+          authorization: `Bearer ${bearer}`,
           'content-type': 'application/json',
         },
         body: JSON.stringify({
@@ -186,9 +194,98 @@ function openAiCompatible(s: LlmSettings): LlmProvider {
   };
 }
 
+/** The fields of a Google Cloud service account key file that signing needs. */
+export interface ServiceAccount {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+}
+
+/** `LLM_API_KEY` for vertex: the key file's JSON, as is or base64-encoded. Null when it isn't one. */
+export function parseServiceAccount(raw: string): ServiceAccount | null {
+  try {
+    const text = raw.trimStart().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
+    const sa = JSON.parse(text) as Partial<ServiceAccount>;
+    return sa.project_id && sa.client_email && sa.private_key ? (sa as ServiceAccount) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Vertex AI's OpenAI-compatible endpoint for a project. `global` serves the newest Gemini models. */
+export function vertexBaseUrl(project: string, location = 'global'): string {
+  const host = location === 'global' ? 'aiplatform.googleapis.com' : `${location}-aiplatform.googleapis.com`;
+  return `https://${host}/v1/projects/${project}/locations/${location}/endpoints/openapi`;
+}
+
+const TOKEN_URI = 'https://oauth2.googleapis.com/token';
+/** Tokens last an hour; a new one is fetched this long before the old one runs out. */
+const TOKEN_EARLY_MS = 5 * 60_000;
+
+/**
+ * Access tokens for a service account (OAuth 2.0 JWT bearer grant), cached until close to expiry.
+ * Concurrent callers share one fetch.
+ */
+export function serviceAccountTokens(sa: ServiceAccount, now = Date.now): Credential {
+  let cached: { token: string; expiresAt: number } | null = null;
+  let pending: Promise<string> | null = null;
+  const fetchToken = async (signal: AbortSignal) => {
+    const aud = sa.token_uri || TOKEN_URI;
+    const iat = Math.floor(now() / 1000);
+    const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const unsigned = `${part({ alg: 'RS256', typ: 'JWT' })}.${part({
+      iss: sa.client_email,
+      scope: 'https://www.googleapis.com/auth/cloud-platform',
+      aud,
+      iat,
+      exp: iat + 3600,
+    })}`;
+    const signature = createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url');
+    const res = await fetch(aud, {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion: `${unsigned}.${signature}`,
+      }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      access_token?: string;
+      expires_in?: number;
+      error_description?: string;
+      error?: string;
+    };
+    if (!res.ok || !body.access_token) {
+      throw new LlmError(
+        'upstream_error',
+        `token HTTP ${res.status} ${body.error_description ?? body.error ?? ''}`.trim(),
+      );
+    }
+    cached = { token: body.access_token, expiresAt: now() + (body.expires_in ?? 3600) * 1000 };
+    return body.access_token;
+  };
+  return (signal) => {
+    if (cached && now() < cached.expiresAt - TOKEN_EARLY_MS) return Promise.resolve(cached.token);
+    pending ??= fetchToken(signal).finally(() => {
+      pending = null;
+    });
+    return pending;
+  };
+}
+
+/** Gemini on Vertex AI (billed to the Google Cloud project), through its OpenAI-compatible endpoint. */
+function vertex(s: LlmSettings): LlmProvider {
+  const sa = parseServiceAccount(s.apiKey);
+  if (!sa) throw new Error('LLM_API_KEY is not a service account key');
+  return openAiCompatible(s, serviceAccountTokens(sa));
+}
+
 export const LLM_ADAPTERS = {
   fake: fakeLlm,
   'openai-compatible': openAiCompatible,
+  vertex,
 } satisfies Record<string, (s: LlmSettings) => LlmProvider>;
 
 export type LlmProviderName = keyof typeof LLM_ADAPTERS;

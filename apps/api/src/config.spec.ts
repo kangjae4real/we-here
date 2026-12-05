@@ -84,11 +84,35 @@ describe('readConfig', () => {
     });
   });
 
+  it('reads a vertex service account and builds its endpoint', () => {
+    const key = JSON.stringify({ project_id: 'proj-1', client_email: 'c@x', private_key: 'k' });
+    expect(
+      readConfig({ ...VALID, LLM_PROVIDER: 'vertex', LLM_MODEL: 'google/gemini-2.5-flash', LLM_API_KEY: key }),
+    ).toMatchObject({
+      config: {
+        llm: {
+          ok: true,
+          provider: 'vertex',
+          settings: {
+            baseUrl: 'https://aiplatform.googleapis.com/v1/projects/proj-1/locations/global/endpoints/openapi',
+          },
+        },
+      },
+    });
+    expect(
+      readConfig({ ...VALID, LLM_PROVIDER: 'vertex', LLM_MODEL: 'm', LLM_API_KEY: 'AIzaSy-x' }),
+    ).toMatchObject({
+      config: {
+        llm: { ok: false, reason: 'LLM_API_KEY is not a service account key (JSON or base64 JSON) for vertex' },
+      },
+    });
+  });
+
   it('rejects an unknown LLM_PROVIDER or fake scenario', () => {
     expect(readConfig({ ...VALID, LLM_PROVIDER: 'gpt', LLM_FAKE_SCENARIO: 'chaos' })).toEqual({
       ok: false,
       problems: [
-        'LLM_PROVIDER must be one of fake, openai-compatible',
+        'LLM_PROVIDER must be one of fake, openai-compatible, vertex',
         'LLM_FAKE_SCENARIO must be one of ok, length, mid_error, empty, rate_limited, error',
       ],
     });
@@ -116,6 +140,11 @@ describe('readConfig', () => {
     for (const branch of [
       { GEOCODER: 'naver', LLM_PROVIDER: 'openai-compatible' },
       { GEOCODER: 'fake', LLM_PROVIDER: 'fake' },
+      {
+        LLM_PROVIDER: 'vertex',
+        LLM_MODEL: 'm',
+        LLM_API_KEY: JSON.stringify({ project_id: 'p', client_email: 'c', private_key: 'k' }),
+      },
     ]) {
       const env = new Proxy({ ...VALID, ...branch } as Record<string, string>, {
         get(target, name: string) {
