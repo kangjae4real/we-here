@@ -344,45 +344,48 @@ function DateField({
 
   return (
     <>
-      <label
+      <div
         className={cn(
           "flex h-14 w-full items-center gap-3 rounded-[14px] bg-muted pr-2 pl-4 -outline-offset-2 transition-[outline-color] focus-within:outline-2 focus-within:outline-ink",
           bad && "outline-2 outline-error focus-within:outline-error",
         )}
       >
-        <CalendarDaysIcon
-          size={20}
-          strokeWidth={2}
-          aria-hidden
-          className="shrink-0 text-sub"
-        />
-        <input
-          {...input}
-          value={text}
-          readOnly={readOnly}
-          onChange={(e) => {
-            const el = e.currentTarget;
-            const next = readDate(
-              el.value,
-              max,
-              el.selectionStart ?? undefined,
-            );
-            // Written now with the caret put back, React finds nothing to change and leaves the caret.
-            el.value = next.text;
-            el.setSelectionRange(next.caret, next.caret);
-            setText(next.text);
-            onValue(next.iso);
-          }}
-          inputMode="numeric"
-          placeholder="2024.03.02"
-          aria-invalid={bad || undefined}
-          aria-describedby={
-            bad
-              ? `${input["aria-describedby"]} ${errorId}`
-              : input["aria-describedby"]
-          }
-          className="tnum h-full min-w-0 flex-1 bg-transparent text-[16px] font-medium text-ink outline-none placeholder:text-disabled"
-        />
+        {/* Clicking the icon focuses the input; the calendar button stays outside the label. */}
+        <label className="flex h-full min-w-0 flex-1 items-center gap-3">
+          <CalendarDaysIcon
+            size={20}
+            strokeWidth={2}
+            aria-hidden
+            className="shrink-0 text-sub"
+          />
+          <input
+            {...input}
+            value={text}
+            readOnly={readOnly}
+            onChange={(e) => {
+              const el = e.currentTarget;
+              const next = readDate(
+                el.value,
+                max,
+                el.selectionStart ?? undefined,
+              );
+              // Written now with the caret put back, React finds nothing to change and leaves the caret.
+              el.value = next.text;
+              el.setSelectionRange(next.caret, next.caret);
+              setText(next.text);
+              onValue(next.iso);
+            }}
+            inputMode="numeric"
+            placeholder="2024.03.02"
+            aria-invalid={bad || undefined}
+            aria-describedby={
+              bad
+                ? `${input["aria-describedby"]} ${errorId}`
+                : input["aria-describedby"]
+            }
+            className="tnum h-full min-w-0 flex-1 bg-transparent text-[16px] font-medium text-ink outline-none placeholder:text-disabled"
+          />
+        </label>
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger
             aria-label="달력에서 고르기"
@@ -401,7 +404,7 @@ function DateField({
             }}
           />
         </Popover>
-      </label>
+      </div>
       {bad && (
         <p
           id={errorId}

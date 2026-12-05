@@ -11,14 +11,15 @@ export const todayKst = () =>
  * from MIN_MET_ON to `max`, else the `problem`.
  */
 export function readDate(input: string, max: string, cursor = input.length) {
-  const d = input.replace(/\D/g, "").slice(0, 8);
+  const all = input.replace(/\D/g, "");
+  const before = input.slice(0, cursor).replace(/\D/g, "");
+  // Typing into a full date overwrites the digits after the caret instead of dropping the last one.
+  const over = Math.max(0, all.length - 8);
+  const d = (before + all.slice(before.length + over)).slice(0, 8);
   const text = [d.slice(0, 4), d.slice(4, 6), d.slice(6)]
     .filter(Boolean)
     .join(".");
-  const n = Math.min(
-    input.slice(0, cursor).replace(/\D/g, "").length,
-    d.length,
-  );
+  const n = Math.min(before.length, d.length);
   const caret = n + (n > 6 ? 2 : n > 4 ? 1 : 0);
   if (d.length < 8) return { text, caret, iso: "", problem: "" };
   const iso = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;

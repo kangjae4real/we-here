@@ -39,6 +39,11 @@ let r = readDate("2024.0.12", max, 6);
 assert.deepEqual([r.text, r.caret], ["2024.01.2", 6]);
 r = readDate("2024.041.2", max, 7);
 assert.deepEqual([r.text, r.caret, r.iso], ["2024.04.12", 7, "2024-04-12"]);
+// Typing into a full date overwrites the next digit: "2024.03.12", type 0 before the 1.
+r = readDate("2024.03.012", max, 9);
+assert.deepEqual([r.text, r.caret, r.iso], ["2024.03.02", 9, "2024-03-02"]);
+r = readDate("2024.103.12", max, 6);
+assert.deepEqual([r.text, r.problem], ["2024.13.12", "invalid"]);
 // Backspace right after a dot moves the caret before it.
 r = readDate("202403", max, 4);
 assert.deepEqual([r.text, r.caret], ["2024.03", 4]);
