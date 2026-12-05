@@ -15,6 +15,13 @@ import {
   useId,
   useState,
 } from "react";
+import { ko } from "react-day-picker/locale";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Button, IconButton, LinkBox, TextField } from "@/features/ui/controls";
 import { Toast } from "@/features/ui/feedback";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
@@ -28,6 +35,7 @@ import {
 import { ApiError, api, auth, type CreateRoomResponse } from "@/lib/api";
 import { getToken, inviteLink, saveToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { MIN_MET_ON, readDate } from "./date";
 import { Onboard } from "./Onboard";
 
 const STEPS = [
@@ -247,9 +255,14 @@ export function NewRoomWizard() {
                     />
                   )}
                   {step === 2 && (
-                    // Today, local time (sv-SE formats as YYYY-MM-DD); also caps the year at 4 digits.
                     <DateField
-                      {...field}
+                      value={value}
+                      onValue={set}
+                      autoFocus
+                      readOnly={sent === step}
+                      aria-labelledby={field["aria-labelledby"]}
+                      aria-describedby={field["aria-describedby"]}
+                      // Today, local time (sv-SE formats as YYYY-MM-DD).
                       max={new Date().toLocaleDateString("sv-SE")}
                     />
                   )}
@@ -313,33 +326,113 @@ function Dots3({ step }: { step: number }) {
   );
 }
 
-/** Design DateField; the native date input is the visible control, so phones open their own picker. */
-function DateField(input: Omit<ComponentProps<"input">, "type" | "className">) {
+/** Design DateField: type the digits (the dots fill in) or pick the day on the calendar. */
+function DateField({
+  value,
+  onValue,
+  max,
+  readOnly,
+  ...input
+}: {
+  /** "YYYY-MM-DD", or "" until a valid day is typed or picked. */
+  value: string;
+  onValue: (iso: string) => void;
+  max: string;
+} & Pick<
+  ComponentProps<"input">,
+  "readOnly" | "autoFocus" | "aria-labelledby" | "aria-describedby"
+>) {
+  const errorId = useId();
+  const [text, setText] = useState(() => value.replaceAll("-", "."));
+  const [open, setOpen] = useState(false);
+  const typed = text.replaceAll(".", "-");
+  const bad = typed.length === 10 && !value;
+  const selected = value ? new Date(`${value}T00:00`) : undefined;
+  const last = new Date(`${max}T00:00`);
+  const first = new Date(`${MIN_MET_ON}T00:00`);
+
   return (
-    <label className="flex h-14 w-full items-center gap-3 rounded-[14px] bg-muted px-4 -outline-offset-2 focus-within:outline-2 focus-within:outline-ink">
-      <CalendarDaysIcon
-        size={20}
-        strokeWidth={2}
-        aria-hidden
-        className="shrink-0 text-sub"
-      />
-      <input
-        type="date"
-        {...input}
-        onClick={(e) => e.currentTarget.showPicker?.()}
-        // word-spacing collapses ko-KR "2024. 03. 02." toward the design's 2024.03.02.
+    <>
+      <div
         className={cn(
-          "tnum h-full min-w-0 flex-1 cursor-pointer appearance-none bg-transparent text-left text-[16px] font-medium outline-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-date-and-time-value]:text-left [&::-webkit-datetime-edit-text]:[word-spacing:-0.35em]",
-          input.value ? "text-ink" : "text-sub",
+          "flex h-14 w-full items-center gap-3 rounded-[14px] bg-muted pr-2 pl-4 -outline-offset-2 transition-[outline-color] focus-within:outline-2 focus-within:outline-ink",
+          bad && "outline-2 outline-error focus-within:outline-error",
         )}
-      />
-      <ChevronDownIcon
-        size={20}
-        strokeWidth={2}
-        aria-hidden
-        className="shrink-0 text-sub"
-      />
-    </label>
+      >
+        <CalendarDaysIcon
+          size={20}
+          strokeWidth={2}
+          aria-hidden
+          className="shrink-0 text-sub"
+        />
+        <input
+          {...input}
+          value={text}
+          readOnly={readOnly}
+          onChange={(e) => {
+            const next = readDate(e.target.value, max);
+            setText(next.text);
+            onValue(next.iso);
+          }}
+          inputMode="numeric"
+          placeholder="2024.03.02"
+          aria-invalid={bad || undefined}
+          aria-describedby={
+            bad
+              ? `${input["aria-describedby"]} ${errorId}`
+              : input["aria-describedby"]
+          }
+          className="tnum h-full min-w-0 flex-1 bg-transparent text-[16px] font-medium text-ink outline-none placeholder:text-disabled"
+        />
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            aria-label="달력에서 고르기"
+            disabled={readOnly}
+            className="grid size-10 shrink-0 place-items-center rounded-full text-sub outline-none hover:bg-line focus-visible:ring-2 focus-visible:ring-ink data-popup-open:bg-line"
+          >
+            <ChevronDownIcon size={20} strokeWidth={2} aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            sideOffset={10}
+            className="w-auto rounded-[20px] p-3 shadow-soft ring-line"
+          >
+            <Calendar
+              mode="single"
+              required
+              autoFocus
+              locale={ko}
+              captionLayout="dropdown"
+              startMonth={first}
+              endMonth={last}
+              disabled={[{ before: first }, { after: last }]}
+              selected={selected}
+              defaultMonth={selected ?? last}
+              onSelect={(day) => {
+                const iso = day.toLocaleDateString("sv-SE");
+                setText(iso.replaceAll("-", "."));
+                onValue(iso);
+                setOpen(false);
+              }}
+              className="p-0 [--cell-size:--spacing(10)]"
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+      {bad && (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-2 text-[13px] font-semibold text-error"
+        >
+          {typed > max
+            ? "오늘까지만 고를 수 있어"
+            : typed < MIN_MET_ON
+              ? "1990년부터 고를 수 있어"
+              : "날짜를 다시 확인해줘"}
+        </p>
+      )}
+    </>
   );
 }
 
