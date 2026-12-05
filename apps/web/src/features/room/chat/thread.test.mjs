@@ -80,6 +80,26 @@ assert.equal(
 );
 assert.equal(stripMarkers("스쳤던 것 같아. ["), "스쳤던 것 같아.");
 assert.equal(
+  stripMarkers("성수동1가였던 것 같아요. [E-gds933, sameDays]"),
+  "성수동1가였던 것 같아요.",
+  "a DATA key cited next to an id",
+);
+assert.equal(
+  stripMarkers("망원동이 있어요! [favoritesBeforeMet]"),
+  "망원동이 있어요!",
+  "a DATA key cited alone",
+);
+assert.equal(
+  stripMarkers("있었어요 [same"),
+  "있었어요",
+  "unfinished key while streaming",
+);
+assert.equal(
+  stripMarkers("[note] 참고"),
+  "[note] 참고",
+  "an unknown word is not a marker",
+);
+assert.equal(
   stripMarkers("사진 [3]장이 있어"),
   "사진 [3]장이 있어",
   "not a marker",

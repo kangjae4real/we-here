@@ -42,12 +42,17 @@ export async function* readFrames(
   }
 }
 
-const MARKER = /\s*\[\s*[EP]-[a-z0-9]+(?:\s*,\s*[EP]-[a-z0-9]+)*\s*\]/g;
-// The start of a marker still streaming in at the very end ("… [E-k3").
+// A cited id, or a DATA key the model sometimes cites by name ("[sameDays]", "[E-k3x9a2, sameDays]").
+const CITE = String.raw`(?:[EP]-[a-z0-9]+|people|encounters|closest|samePlaces|sameDays|favoritesBeforeMet|months|afterMet|places|photos|metOn)`;
+const MARKER = new RegExp(
+  String.raw`\s*\[\s*${CITE}(?:\s*,\s*${CITE})*\s*\]`,
+  "g",
+);
+// The start of a marker still streaming in at the very end ("… [E-k3", "… [same").
 const OPEN_MARKER =
-  /\s*\[\s*(?:[EP](?:-[a-z0-9]*)?(?:\s*,\s*(?:[EP](?:-[a-z0-9]*)?)?)*)?$/;
+  /\s*\[\s*(?:[EP]-[a-z0-9]*|[A-Za-z][A-Za-z0-9-]*)?(?:\s*,\s*(?:[EP]-[a-z0-9]*|[A-Za-z][A-Za-z0-9-]*)?)*$/;
 
-/** Removes `[E-…]` / `[P-…]` citations; the evidence chip stands in for them. */
+/** Removes `[E-…]` / `[P-…]` citations (and DATA key names cited the same way); the evidence chip stands in for them. */
 export const stripMarkers = (text: string) =>
   text.replace(MARKER, "").replace(OPEN_MARKER, "");
 
