@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { other, type Who } from "@/features/room/model";
 import { RoomLoading } from "@/features/room/RoomLoading";
 import { Button, TextField } from "@/features/ui/controls";
@@ -30,24 +30,42 @@ function goneOf(e: unknown): GoneKind | null {
   return null;
 }
 
-/** What the toast says when a call fails for a reason other than a gone screen. */
-const failText = (e: unknown) =>
-  e instanceof ApiError && e.code === "rate_limited"
-    ? "잠깐 너무 많이 시도했어요. 조금 뒤에 다시 해 주세요"
-    : "들어가지 못했어요. 잠시 뒤에 다시 해 주세요";
+type Notice = { text: string; n: number };
+
+/** The toast for a call that failed for a reason other than a gone screen. A new `n` re-shows
+ * it (and restarts its timer) when the same failure happens twice. */
+const failed =
+  (e: unknown) =>
+  (prev: Notice | null): Notice => ({
+    text:
+      e instanceof ApiError && e.code === "rate_limited"
+        ? "잠깐 너무 많이 시도했어요. 조금 뒤에 다시 해 주세요"
+        : "들어가지 못했어요. 잠시 뒤에 다시 해 주세요",
+    n: (prev?.n ?? 0) + 1,
+  });
 
 /** 04: the invited person (`/r/{id}/join#i={inviteSecret}`) picks a nickname and enters. */
 export function JoinScreen() {
   const { roomId } = useParams<{ roomId: string }>();
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<Notice | null>(null);
 
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // cacheComponents keeps this page (hidden) after joining; if it's shown again, start over
+  // instead of showing a busy form or an old toast.
+  useLayoutEffect(
+    () => () => {
+      setState({ kind: "loading" });
+      setToast(null);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!isRoomId(roomId)) {
@@ -84,7 +102,7 @@ export function JoinScreen() {
         if (why) return setState({ kind: "gone", why });
         // No automatic retry: say why, and the person reloads when they want to.
         setState({ kind: "failed" });
-        setToast(failText(e));
+        setToast(failed(e));
       });
     return () => ctrl.abort();
   }, [roomId, router]);
@@ -104,12 +122,15 @@ export function JoinScreen() {
           preview={state.preview}
           secret={state.secret}
           onGone={(why) => setState({ kind: "gone", why })}
-          onFail={(e) => setToast(failText(e))}
+          onFail={(e) => setToast(failed(e))}
         />
       )}
-      <div className="pointer-events-none fixed inset-x-5 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 md:right-[60px] md:left-auto md:w-[400px]">
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-5 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 md:right-[60px] md:left-auto md:w-[400px]"
+      >
         <AnimatePresence>
-          {toast && <Toast key={toast}>{toast}</Toast>}
+          {toast && <Toast key={toast.n}>{toast.text}</Toast>}
         </AnimatePresence>
       </div>
     </>
@@ -151,6 +172,9 @@ function JoinForm({
       const why = goneOf(e);
       if (why) return onGone(why);
       setBusy(false);
+      // Closes the mobile keyboard, which would cover the toast.
+      if (document.activeElement instanceof HTMLElement)
+        document.activeElement.blur();
       onFail(e);
     }
   }

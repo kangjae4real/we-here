@@ -120,7 +120,9 @@ export function useRoom(roomId: string) {
   }, [roomId]);
 
   useEffect(() => {
-    if (!token) return;
+    // Shown again after a join, `token` can still be the dead one until the first effect
+    // reads the new one: don't poll with it.
+    if (!token || getToken(roomId) !== token) return;
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let running = false;
