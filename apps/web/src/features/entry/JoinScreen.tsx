@@ -1,11 +1,12 @@
 "use client";
 
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { other, type Who } from "@/features/room/model";
 import { RoomLoading } from "@/features/room/RoomLoading";
 import { Button, TextField } from "@/features/ui/controls";
+import { Toast } from "@/features/ui/feedback";
 import { GhostMark, initial, Mark } from "@/features/ui/marks";
 import { rise } from "@/features/ui/motion";
 import { ApiError, api, type InvitePreview as Preview } from "@/lib/api";
@@ -15,7 +16,8 @@ import { type GoneKind, GoneScreen } from "./GoneScreen";
 import { Onboard } from "./Onboard";
 
 type State =
-  | { kind: "loading"; failing?: boolean }
+  | { kind: "loading" }
+  | { kind: "failed" }
   | { kind: "ready"; preview: Preview; secret: string }
   | { kind: "gone"; why: GoneKind };
 
@@ -28,15 +30,25 @@ function goneOf(e: unknown): GoneKind | null {
   return null;
 }
 
+/** What the toast says when a call fails for a reason other than a gone screen. */
+const failText = (e: unknown) =>
+  e instanceof ApiError && e.code === "rate_limited"
+    ? "잠깐 너무 많이 시도했어요. 조금 뒤에 다시 해 주세요"
+    : "들어가지 못했어요. 잠시 뒤에 다시 해 주세요";
+
 /** 04: the invited person (`/r/{id}/join#i={inviteSecret}`) picks a nickname and enters. */
 export function JoinScreen() {
   const { roomId } = useParams<{ roomId: string }>();
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
-  // Bumped to try the preview again after a network error, 5xx or 429.
-  const [attempt, setAttempt] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` reruns the preview after a transient failure
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
   useEffect(() => {
     if (!isRoomId(roomId)) {
       setState({ kind: "gone", why: "expired" });
@@ -54,7 +66,6 @@ export function JoinScreen() {
       return;
     }
     const ctrl = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
     api.rooms
       .getInvitePreview(roomId, {
         headers: { "X-Invite-Secret": secret },
@@ -71,29 +82,37 @@ export function JoinScreen() {
         if (ctrl.signal.aborted) return;
         const why = goneOf(e);
         if (why) return setState({ kind: "gone", why });
-        // The link may be fine: the API is unreachable, failing or rate-limiting. Try again.
-        setState({ kind: "loading", failing: true });
-        const limited = e instanceof ApiError && e.status === 429;
-        timer = setTimeout(
-          () => setAttempt((n) => n + 1),
-          limited ? 30_000 : 5_000,
-        );
+        // No automatic retry: say why, and the person reloads when they want to.
+        setState({ kind: "failed" });
+        setToast(failText(e));
       });
-    return () => {
-      ctrl.abort();
-      clearTimeout(timer);
-    };
-  }, [roomId, router, attempt]);
+    return () => ctrl.abort();
+  }, [roomId, router]);
 
   if (state.kind === "gone") return <GoneScreen kind={state.why} />;
-  if (state.kind === "loading") return <RoomLoading failing={state.failing} />;
   return (
-    <JoinForm
-      roomId={roomId}
-      preview={state.preview}
-      secret={state.secret}
-      onGone={(why) => setState({ kind: "gone", why })}
-    />
+    <>
+      {state.kind === "loading" ? (
+        <RoomLoading />
+      ) : state.kind === "failed" ? (
+        <div className="flex h-dvh items-center justify-center bg-land text-[14px] font-medium text-sub">
+          초대 정보를 불러오지 못했어요
+        </div>
+      ) : (
+        <JoinForm
+          roomId={roomId}
+          preview={state.preview}
+          secret={state.secret}
+          onGone={(why) => setState({ kind: "gone", why })}
+          onFail={(e) => setToast(failText(e))}
+        />
+      )}
+      <div className="pointer-events-none fixed inset-x-5 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 md:right-[60px] md:left-auto md:w-[400px]">
+        <AnimatePresence>
+          {toast && <Toast key={toast}>{toast}</Toast>}
+        </AnimatePresence>
+      </div>
+    </>
   );
 }
 
@@ -102,16 +121,17 @@ function JoinForm({
   preview,
   secret,
   onGone,
+  onFail,
 }: {
   roomId: string;
   preview: Preview;
   secret: string;
   onGone: (why: GoneKind) => void;
+  onFail: (e: unknown) => void;
 }) {
   const router = useRouter();
   const [nick, setNick] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const id = useId();
   // The seat I'd take; the inviter holds the other one.
   const me: Who = preview.vacantSlot === "A" ? "a" : "b";
@@ -120,7 +140,6 @@ function JoinForm({
 
   async function join() {
     setBusy(true);
-    setError(null);
     try {
       const { data: res } = await api.rooms.joinRoom(roomId, {
         nickname: nick.trim(),
@@ -132,11 +151,7 @@ function JoinForm({
       const why = goneOf(e);
       if (why) return onGone(why);
       setBusy(false);
-      setError(
-        e instanceof ApiError && e.code === "rate_limited"
-          ? "잠깐 너무 많이 시도했어요. 조금 뒤에 다시 해 주세요"
-          : "들어가지 못했어요. 다시 해볼래요?",
-      );
+      onFail(e);
     }
   }
 
@@ -201,14 +216,6 @@ function JoinForm({
           >
             {me === "a" ? "초록 동그라미" : "주황 마름모"}로 표시돼요
           </p>
-          {error && (
-            <p
-              role="alert"
-              className="mt-2 text-[13px] font-semibold text-error"
-            >
-              {error}
-            </p>
-          )}
         </div>
         <div className="mt-auto pt-8">
           <p className="mb-3 text-center text-[13px] font-medium text-sub">
