@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ApiError,
   type Room as ApiRoom,
@@ -57,6 +63,16 @@ export function useRoom(roomId: string) {
   // An invite link opened with a dead token: after the 401, go join with it.
   const invite = useRef<string | undefined>(undefined);
 
+  // cacheComponents keeps this screen (hidden) while the join page is up. Shown again after
+  // joining, a kept no-access would send us back to join, which sends us here: a loop.
+  useLayoutEffect(
+    () => () =>
+      setState((s) =>
+        s.kind === "no-access" ? { kind: "loading", failing: false } : s,
+      ),
+    [],
+  );
+
   // Fragment and storage only exist in the browser, so read them after mount.
   useEffect(() => {
     if (!isRoomId(roomId)) {
@@ -104,7 +120,9 @@ export function useRoom(roomId: string) {
   }, [roomId]);
 
   useEffect(() => {
-    if (!token) return;
+    // Shown again after a join, `token` can still be the dead one until the first effect
+    // reads the new one: don't poll with it.
+    if (!token || getToken(roomId) !== token) return;
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let running = false;
