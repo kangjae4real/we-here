@@ -2,6 +2,7 @@ name: Deploy
 
 # Ships develop to the OCI host after CI passes on it. Images are built here for linux/arm64,
 # streamed over SSH, and loaded by the host's deploy.sh (the deploy key can run nothing else).
+# Then the smoke job drives the live site (apps/e2e/smoke) and rolls back if it fails.
 # Run it by hand from the Actions tab to redeploy develop.
 on:
   workflow_run:
@@ -77,3 +78,50 @@ jobs:
             sleep 5
           done
           exit 1
+
+  # The deployed site, driven like a user: two iPhones make a room, join it, and leave it again.
+  # On failure the host goes back to the images it ran before, unless a newer deploy already
+  # replaced this one (deploy.sh checks).
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --filter e2e
+      - run: pnpm --filter e2e exec playwright install --with-deps webkit
+
+      - name: Smoke test production
+        id: smoke
+        run: pnpm --filter e2e smoke
+        env:
+          SMOKE_URL: ${{ vars.SITE_URL }}
+
+      - name: Roll back
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OCI_KNOWN_HOSTS }}
+          HOST: ${{ secrets.OCI_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "ubuntu@$HOST" "rollback $SHA" < /dev/null
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: |
+            apps/e2e/playwright-report
+            apps/e2e/test-results
+          retention-days: 14
