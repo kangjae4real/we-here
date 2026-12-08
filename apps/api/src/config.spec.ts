@@ -137,7 +137,7 @@ describe('readConfig', () => {
 
   it('reads only variables that .env.example documents, and all of them', () => {
     const read = new Set<string>();
-    for (const branch of [
+    const branches: Record<string, string>[] = [
       { GEOCODER: 'naver', LLM_PROVIDER: 'openai-compatible' },
       { GEOCODER: 'fake', LLM_PROVIDER: 'fake' },
       {
@@ -145,8 +145,9 @@ describe('readConfig', () => {
         LLM_MODEL: 'm',
         LLM_API_KEY: JSON.stringify({ project_id: 'p', client_email: 'c', private_key: 'k' }),
       },
-    ]) {
-      const env = new Proxy({ ...VALID, ...branch } as Record<string, string>, {
+    ];
+    for (const branch of branches) {
+      const env = new Proxy<Record<string, string>>({ ...VALID, ...branch }, {
         get(target, name: string) {
           read.add(name);
           return target[name];
