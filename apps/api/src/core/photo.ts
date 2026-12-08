@@ -81,6 +81,8 @@ function isJpeg(bytes: Uint8Array): boolean {
 export function planUpload(i: {
   verdicts: readonly ItemVerdict[];
   stored: ReadonlyMap<string, StoredPhoto>;
+  /** Keys the other person in the room already uploaded: the same photo, shared between them. */
+  partnerKeys: ReadonlySet<string>;
   storedCount: number;
   limit: number;
   newId: () => PhotoId;
@@ -91,11 +93,20 @@ export function planUpload(i: {
   let room = i.limit - i.storedCount;
 
   for (const v of i.verdicts) {
-    const base = { clientIndex: v.clientIndex, dedupeKey: v.dedupeKey };
     if (!v.ok) {
-      results.push({ ...base, status: 'error', error: v.error });
+      results.push({
+        clientIndex: v.clientIndex,
+        dedupeKey: v.dedupeKey,
+        status: 'error',
+        error: v.error,
+      });
       continue;
     }
+    const base = {
+      clientIndex: v.clientIndex,
+      dedupeKey: v.dedupeKey,
+      sharedWithPartner: i.partnerKeys.has(v.dedupeKey),
+    };
     const stored = i.stored.get(v.dedupeKey);
     if (stored) {
       results.push({ ...base, status: 'duplicate', photoId: stored.id });
@@ -116,7 +127,8 @@ export function planUpload(i: {
     }
     if (room <= 0) {
       results.push({
-        ...base,
+        clientIndex: v.clientIndex,
+        dedupeKey: v.dedupeKey,
         status: 'error',
         error: { code: 'photo_limit_reached' },
       });

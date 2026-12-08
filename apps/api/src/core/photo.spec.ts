@@ -101,6 +101,7 @@ describe('planUpload', () => {
     verdicts: ItemVerdict[],
     o: {
       stored?: [number, StoredPhoto][];
+      partner?: number[];
       storedCount?: number;
       limit?: number;
     } = {},
@@ -108,6 +109,7 @@ describe('planUpload', () => {
     planUpload({
       verdicts,
       stored: new Map((o.stored ?? []).map(([k, s]) => [key(k), s])),
+      partnerKeys: new Set((o.partner ?? []).map(key)),
       storedCount: o.storedCount ?? 0,
       limit: o.limit ?? 2000,
       newId: ids(),
@@ -158,6 +160,23 @@ describe('planUpload', () => {
       stored: [[5, { id: STORED_ID, thumbBytes: 10 }]],
     });
     expect(larger.thumbFills).toEqual([]);
+  });
+
+  it('flags photos the partner already uploaded, saved or duplicate, never errors', () => {
+    const p = plan([ok(0, 3), ok(1, 4), ok(2, 3), ok(3, 9)], {
+      partner: [3, 9],
+      storedCount: 1,
+      limit: 2,
+    });
+    expect(
+      p.results.map((r) => [r.status, r.sharedWithPartner]),
+    ).toEqual([
+      ['saved', true],
+      ['error', undefined],
+      ['duplicate', true],
+      ['error', undefined],
+    ]);
+    expect(plan([ok(0)]).results[0].sharedWithPartner).toBe(false);
   });
 
   it('fills the limit exactly in request order, then refuses', () => {

@@ -409,6 +409,8 @@ export interface UploadResult {
    * @format uuid
    */
   photoId?: string;
+  /** `saved`, `duplicate`일 때만. 방의 상대가 같은 `dedupeKey` 사진을 이미 올렸으면 true다(공유받은 같은 사진). 그래도 저장하지만, 마주칠 뻔한 순간과 1막 분석에서는 그 쌍을 뺀다. FE는 결과 화면에 장수를 알린다. */
+  sharedWithPartner?: boolean;
   /** `error`일 때만 */
   error?: {
     /**

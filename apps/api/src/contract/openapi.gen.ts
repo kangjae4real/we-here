@@ -284,6 +284,7 @@ export const CONTRACT_SCHEMA = {
         dedupeKey: { type: 'string' },
         status: { type: 'string', enum: ['saved', 'duplicate', 'error'] },
         photoId: { type: 'string', format: 'uuid' },
+        sharedWithPartner: { type: 'boolean' },
         error: {
           type: 'object',
           required: ['code'],
