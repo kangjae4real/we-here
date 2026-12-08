@@ -65,11 +65,12 @@ export function reportThrown(kind: Kind, thrown: unknown) {
 
 /** window.onerror and unhandled rejections, once per page. Returns the cleanup. */
 export function listenForErrors() {
-  const onError = (e: ErrorEvent) =>
-    // Cross-origin script errors arrive as "Script error." with nothing else to go on.
-    e.error
-      ? reportThrown("error", e.error)
-      : reportError({ kind: "error", message: e.message });
+  const onError = (e: ErrorEvent) => {
+    if (e.error) return reportThrown("error", e.error);
+    // Cross-origin scripts (the Naver map SDK) only ever say "Script error.": nothing to act on.
+    if (e.message && e.message !== "Script error.")
+      reportError({ kind: "error", message: e.message });
+  };
   const onRejection = (e: PromiseRejectionEvent) =>
     reportThrown("unhandledrejection", e.reason);
   window.addEventListener("error", onError);

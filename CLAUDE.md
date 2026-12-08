@@ -19,3 +19,4 @@ Do not suggest or auto-invoke other gstack skills: they run when the user types 
 - API tests: `pnpm --filter api test` (Vitest, `apps/api/vitest.config.ts`, `**/*.spec.ts`). HTTP tests: `pnpm --filter api test:e2e`.
 - Lint: `pnpm lint` (turbo: web Biome, api oxlint).
 - Web tests: `pnpm --filter web test` (`node --test` on `apps/web/src/**/*.test.mjs`, pure logic only). No component test runner yet; the plan in `docs/designs/we-here.md` adds Vitest + Testing Library.
+- Browser e2e: `pnpm --filter e2e test:local` (Playwright in `apps/e2e`, iPhone Safari + Android Chrome, two people per test). Needs Postgres (`docker compose up -d db`); it builds the api and web, then runs them with a fake LLM and no map key. CI runs it in the `e2e` job, which gates deploy. Test photos: `node apps/e2e/fixtures/make-photos.mjs`.

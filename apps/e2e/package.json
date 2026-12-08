@@ -1,0 +1,14 @@
+{
+  "name": "e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:local": "pnpm --filter api build && API_URL=http://127.0.0.1:4100 NEXT_PUBLIC_NAVER_MAP_CLIENT_ID= pnpm --filter web build && playwright test",
+    "check-types": "tsc -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "^24.19.2"
+  }
+}
