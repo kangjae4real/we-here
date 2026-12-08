@@ -1,5 +1,6 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { ChatController } from './chat/chat.controller.js';
+import { ClientErrorsController } from './client-errors.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { CONFIG, type Config } from './config.js';
 import { Db } from './db/db.js';
@@ -26,6 +27,7 @@ export class AppModule {
         PhotosController,
         SnapshotController,
         ChatController,
+        ClientErrorsController,
       ],
       providers: [
         { provide: CONFIG, useValue: config },

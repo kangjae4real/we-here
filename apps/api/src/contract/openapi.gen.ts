@@ -211,6 +211,30 @@ export const CONTRACT_SCHEMA = {
         revision: { $ref: '#/$defs/Revision' },
       },
     },
+    ClientErrorReport: {
+      type: 'object',
+      required: ['kind', 'message', 'path'],
+      additionalProperties: false,
+      properties: {
+        kind: {
+          type: 'string',
+          enum: ['error', 'unhandledrejection', 'render', 'api'],
+        },
+        message: { type: 'string', minLength: 1, maxLength: 500 },
+        stack: { type: 'string', maxLength: 4000 },
+        path: { type: 'string', maxLength: 200, pattern: '^/[^?#]*$' },
+        requestId: { type: 'string', maxLength: 64 },
+        status: { type: 'integer', minimum: 0, maximum: 599 },
+        code: { type: 'string', maxLength: 64 },
+        release: { type: 'string', maxLength: 40 },
+      },
+    },
+    ClientErrorReceived: {
+      type: 'object',
+      required: ['received'],
+      additionalProperties: false,
+      properties: { received: { type: 'boolean', const: true } },
+    },
     UpdateMeRequest: {
       type: 'object',
       required: ['aiConsent'],
@@ -1495,6 +1519,46 @@ export const OPERATIONS = {
         },
       },
       '504': {
+        content: {
+          'application/problem+json': {
+            schema: { $ref: 'contract#/$defs/Problem' },
+          },
+        },
+      },
+      default: {
+        content: {
+          'application/problem+json': {
+            schema: { $ref: 'contract#/$defs/Problem' },
+          },
+        },
+      },
+    },
+  },
+  reportClientError: {
+    method: 'post',
+    path: '/client-errors',
+    parameters: [],
+    requestBody: {
+      contentType: 'application/json',
+      schema: { $ref: 'contract#/$defs/ClientErrorReport' },
+    },
+    responses: {
+      '202': {
+        content: {
+          'application/json': {
+            schema: { $ref: 'contract#/$defs/ClientErrorReceived' },
+          },
+        },
+      },
+      '400': {
+        content: {
+          'application/problem+json': {
+            schema: { $ref: 'contract#/$defs/Problem' },
+          },
+        },
+      },
+      '429': {
+        headers: { 'Retry-After': { schema: { type: 'integer' } } },
         content: {
           'application/problem+json': {
             schema: { $ref: 'contract#/$defs/Problem' },

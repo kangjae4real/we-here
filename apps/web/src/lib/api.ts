@@ -1,6 +1,7 @@
 // The API client and types are generated from contract/openapi.json (`pnpm --filter web api:gen`),
 // which the API emits from its own code. This file only wires that client to the browser.
 import { Api, type ErrorCode } from "./api.gen";
+import { reportError } from "./report";
 
 export type * from "./api.gen";
 
@@ -40,13 +41,33 @@ export const api = new Api({
   baseUrl: API_BASE,
   customFetch: async (input, init) => {
     let res: Response;
+    const route = `${init?.method ?? "GET"} ${new URL(String(input), "http://x").pathname}`;
     try {
       res = await fetch(input, { ...init, cache: "no-store" });
     } catch (e) {
       if (init?.signal?.aborted) throw e;
+      if (navigator.onLine !== false)
+        reportError({
+          kind: "api",
+          message: `${route} network error`,
+          status: 0,
+          code: "network",
+        });
       throw new ApiError(0, "network");
     }
-    if (!res.ok) throw await toApiError(res);
+    if (!res.ok) {
+      const error = await toApiError(res);
+      // Our bugs, not the user's situation: a server failure, or a request the API calls malformed.
+      if (res.status >= 500 || error.code === "validation_failed")
+        reportError({
+          kind: "api",
+          message: `${route} ${error.status} ${error.code}`,
+          requestId: error.requestId,
+          status: error.status,
+          code: error.code,
+        });
+      throw error;
+    }
     return res;
   },
 });

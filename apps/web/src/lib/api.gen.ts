@@ -313,6 +313,50 @@ export interface UpdateRoomResponse {
   revision: Revision;
 }
 
+/** 브라우저에서 난 오류 하나. 화면이 안 뜨거나 요청이 실패한 원인을 재현 없이 보려고 모은다. 토큰, 초대 비밀값, 사진은 담지 않는다. */
+export interface ClientErrorReport {
+  /** `error` window.onerror / `unhandledrejection` 처리 안 된 Promise / `render` React 오류 경계 / `api` 이 API 요청이 5xx나 네트워크 오류로 실패 */
+  kind: "error" | "unhandledrejection" | "render" | "api";
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  message: string;
+  /** @maxLength 4000 */
+  stack?: string;
+  /**
+   * `location.pathname`만. 쿼리와 `#`(초대 비밀값이 있다)은 보내지 않는다.
+   * @maxLength 200
+   * @pattern ^/[^?#]*$
+   */
+  path: string;
+  /**
+   * `api`일 때 실패한 응답의 `x-request-id`. 서버 로그와 맞춰 본다.
+   * @maxLength 64
+   */
+  requestId?: string;
+  /**
+   * `api`일 때 HTTP 상태 (네트워크 오류는 0)
+   * @min 0
+   * @max 599
+   */
+  status?: number;
+  /**
+   * `api`일 때 Problem `code`
+   * @maxLength 64
+   */
+  code?: string;
+  /**
+   * web 빌드의 커밋 sha
+   * @maxLength 40
+   */
+  release?: string;
+}
+
+export interface ClientErrorReceived {
+  received: true;
+}
+
 /** 내 설정 바꾸기 (화면 09 동의 시트, 화면 10) */
 export interface UpdateMeRequest {
   /** AI 채팅에 내 사진 기록을 쓰는 데 동의하면 true, 철회하면 false */
@@ -1102,6 +1146,24 @@ export class Api<
       >({
         path: `/health`,
         method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description web이 처리하지 못한 오류(화면 오류, 처리 안 된 Promise, 이 API의 5xx·네트워크 실패)를 보낸다. 토큰 없이 받고, IP당 시간당 `CLIENT_ERROR_LIMIT_PER_HOUR`(기본 60)회까지다. DB `client_errors`에 14일 보관한다. 컨테이너 로그는 배포 때마다 사라지기 때문이다.
+     *
+     * @tags system
+     * @name ReportClientError
+     * @summary 브라우저 오류 보고
+     * @request POST:/client-errors
+     */
+    reportClientError: (data: ClientErrorReport, params: RequestParams = {}) =>
+      this.request<ClientErrorReceived, Problem>({
+        path: `/client-errors`,
+        method: "POST",
+        body: data,
+        type: "application/json",
         format: "json",
         ...params,
       }),
