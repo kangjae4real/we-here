@@ -1,0 +1,65 @@
+name: Chat eval
+
+# The chat evaluation (apps/api/eval) against the real model, when a PR touches the prompt or the
+# LLM code, or by hand. It costs a few cents per run. Answers vary between runs, so read the pass
+# rate: a single miss is a signal to look at, not proof of a regression.
+# Needs the EVAL_LLM_API_KEY secret (a Vertex service account key, base64 JSON); skipped without it.
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - apps/api/src/core/chat.ts
+      - apps/api/src/chat/**
+      - apps/api/eval/**
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Runs per question
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    # Forks get no secrets.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      LLM_API_KEY: ${{ secrets.EVAL_LLM_API_KEY }}
+    steps:
+      - id: key
+        run: |
+          if [ -n "$LLM_API_KEY" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "No EVAL_LLM_API_KEY secret: skipping" >> "$GITHUB_STEP_SUMMARY"; fi
+      - if: steps.key.outputs.ok == 'true'
+        uses: actions/checkout@v5
+      - if: steps.key.outputs.ok == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - if: steps.key.outputs.ok == 'true'
+        run: corepack enable && pnpm install --frozen-lockfile --filter api
+      - name: Ask the model
+        if: steps.key.outputs.ok == 'true'
+        working-directory: apps/api
+        env:
+          LLM_PROVIDER: vertex
+          LLM_MODEL: ${{ vars.EVAL_LLM_MODEL || 'google/gemini-3.5-flash' }}
+          LLM_REASONING_EFFORT: minimal
+          EVAL_REPEAT: ${{ inputs.repeat || '2' }}
+        run: |
+          set -o pipefail
+          pnpm eval:chat 2>&1 | tee eval.log
+      - if: always() && steps.key.outputs.ok == 'true'
+        working-directory: apps/api
+        run: |
+          {
+            echo '### Chat eval'
+            grep -E 'Tests ' eval.log || echo 'no result'
+            echo
+            echo '```'
+            grep -E '^(AssertionError|Error)' eval.log | cut -c1-200 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

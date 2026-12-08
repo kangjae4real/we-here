@@ -44,7 +44,7 @@ interface Turn {
   history: HistoryTurn[];
 }
 
-const MAX_TOKENS = 800;
+export const MAX_TOKENS = 800;
 const SAVE_EVERY_MS = 500;
 
 interface MessageRow {
