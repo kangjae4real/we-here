@@ -83,7 +83,13 @@ describe('uploadPhotos', () => {
 
     const same = await upload(room, room.a.token, form([meta(0)]));
     expect(same.body.results).toEqual([
-      { clientIndex: 0, dedupeKey: key(0), status: 'duplicate', photoId: id },
+      {
+        clientIndex: 0,
+        dedupeKey: key(0),
+        status: 'duplicate',
+        photoId: id,
+        sharedWithPartner: false,
+      },
     ]);
     expect(same.body.revision).toBe(2);
 
@@ -102,6 +108,23 @@ describe('uploadPhotos', () => {
 
     const thumb = await api.call('getThumbnail', signedThumb(id));
     expect(thumb.body).toHaveLength(300);
+  });
+
+  it('flags photos the partner already uploaded and still saves them', async () => {
+    const room = await pairedRoom(api);
+    await upload(room, room.a.token, form([meta(0), meta(1)]));
+    const res = await upload(room, room.b.token, form([meta(0), meta(2)]));
+    expect(
+      res.body.results.map((r: any) => [r.status, r.sharedWithPartner]),
+    ).toEqual([
+      ['saved', true],
+      ['saved', false],
+    ]);
+    const again = await upload(room, room.b.token, form([meta(0)]));
+    expect(again.body.results[0]).toMatchObject({
+      status: 'duplicate',
+      sharedWithPartner: true,
+    });
   });
 
   it('stores a key once when two overlapping batches race', async () => {

@@ -3,6 +3,7 @@
 import {
   CircleCheckIcon,
   ClockAlertIcon,
+  CopyIcon,
   ImageOffIcon,
   ImagePlusIcon,
   MapPinOffIcon,
@@ -21,7 +22,7 @@ import { useIsDesktop } from "@/features/ui/useIsDesktop";
 import { ApiError, api, auth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Session } from "../contract";
-import type { Room, UploadResult, Who } from "../model";
+import { partner, type Room, type UploadResult, type Who } from "../model";
 import { BigNumber, FloatingToast, type Notice } from "../shell/chrome";
 import {
   batches,
@@ -121,6 +122,7 @@ export function UploadFlow({
           {step === "result" && result && (
             <Result
               upload={result}
+              partner={partner(room)?.nickname ?? "상대"}
               firstMet={room.firstMet}
               onHowTo={() => setStep("pick")}
               onMore={() => setStep("pick")}
@@ -309,6 +311,7 @@ function Reading({
         setP({ read: files.length, sent: 0, toSend: photos.length });
         let ok = 0;
         let errors = 0;
+        const shared = new Set<string>();
         for (const batch of batches(photos)) {
           if (!live) return;
           const {
@@ -316,12 +319,17 @@ function Reading({
           } = await send(batch);
           // The room poll refetches the snapshot when revision rose, so the new dots show up.
           refresh();
-          for (const r of results) r.status === "error" ? errors++ : ok++;
+          for (const r of results) {
+            if (r.status === "error") errors++;
+            else ok++;
+            if (r.sharedWithPartner) shared.add(r.dedupeKey);
+          }
           setP((p) => ({ ...p, sent: p.sent + batch.length }));
         }
         if (live)
           end({
             ok,
+            shared: shared.size,
             noLocation: count("noLocation"),
             noTime: count("noTime"),
             unreadable: count("unreadable") + errors,
@@ -414,12 +422,15 @@ function Reading({
 
 function Result({
   upload,
+  partner,
   firstMet,
   onHowTo,
   onMore,
   onDone,
 }: {
   upload: UploadResult;
+  /** The partner's nickname, for the shared-photo note. */
+  partner: string;
   /** "2024.03.02" */
   firstMet: string;
   onHowTo: () => void;
@@ -441,6 +452,25 @@ function Result({
       </motion.span>
       <p className="mt-4 text-[14px] font-semibold text-sub">올라간 사진</p>
       <BigNumber n={upload.ok} className="mt-1" />
+      {upload.shared > 0 && (
+        <motion.div
+          variants={rise}
+          initial="hidden"
+          animate="show"
+          className="mt-5 flex gap-3 rounded-[20px] bg-muted p-4"
+        >
+          <CopyIcon size={22} strokeWidth={2} className="shrink-0" />
+          <div>
+            <p className="text-[14px] font-bold">
+              {partner}님도 올린 사진이{" "}
+              <span className="tnum">{upload.shared}</span>장 있어요
+            </p>
+            <p className="mt-0.5 text-[13px] leading-normal font-medium text-sub">
+              같은 사진이라 마주칠 뻔한 순간을 찾을 때는 빼고 봐요
+            </p>
+          </div>
+        </motion.div>
+      )}
       {noLocation > 0.3 && (
         <motion.div
           variants={rise}

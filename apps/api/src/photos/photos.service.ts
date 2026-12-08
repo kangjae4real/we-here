@@ -34,6 +34,11 @@ export class PhotosService {
           WHERE p.participant_id = $1 AND p.dedupe_key = ANY($2)`,
         [me.id, keys],
       );
+      const partner = await q.rows<{ dedupeKey: string }>(
+        `SELECT DISTINCT dedupe_key AS "dedupeKey" FROM photos
+          WHERE room_id = $1 AND participant_id <> $2 AND dedupe_key = ANY($3)`,
+        [room.id, me.id, keys],
+      );
       const count = await q.one<{ n: number }>(
         'SELECT count(*) AS n FROM photos WHERE participant_id = $1',
         [me.id],
@@ -41,6 +46,7 @@ export class PhotosService {
       const plan = planUpload({
         verdicts,
         stored: new Map(stored.map((s) => [s.dedupeKey, s])),
+        partnerKeys: new Set(partner.map((r) => r.dedupeKey)),
         storedCount: count!.n,
         limit: this.config.photoLimitPerParticipant,
         newId: () => randomUUID() as PhotoId,

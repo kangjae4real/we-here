@@ -43,9 +43,13 @@ export type ChatMessage = {
   /** `error` on my own question: show 다시 시도. */
   retry?: boolean;
 };
-/** 06c/06d counts. `ok` = saved + already there; `unreadable` = files exifr couldn't read + photos the API rejected. */
+/**
+ * 06c/06d counts. `ok` = saved + already there; `unreadable` = files exifr couldn't read + photos the API rejected.
+ * `shared`: of `ok`, distinct photos the partner had already uploaded (the API's `sharedWithPartner`).
+ */
 export type UploadResult = {
   ok: number;
+  shared: number;
   noLocation: number;
   noTime: number;
   unreadable: number;
