@@ -15,13 +15,14 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "oxlint -c oxlint.json src/ test/ scripts/",
+    "lint": "oxlint -c oxlint.json src/ test/ scripts/ eval/",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "contract:emit": "vitest run src/contract/contract.spec.ts --update"
+    "contract:emit": "vitest run src/contract/contract.spec.ts --update",
+    "eval:chat": "vitest run --config ./vitest.config.eval.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
