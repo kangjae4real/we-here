@@ -24,7 +24,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked \
 FROM source AS web-build
 ARG API_URL=http://api:4000
 ARG NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=
-ENV API_URL=${API_URL} NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=${NEXT_PUBLIC_NAVER_MAP_CLIENT_ID} NEXT_TELEMETRY_DISABLED=1
+# The commit sha, sent with browser error reports (src/lib/report.ts).
+ARG NEXT_PUBLIC_RELEASE=
+ENV API_URL=${API_URL} NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=${NEXT_PUBLIC_NAVER_MAP_CLIENT_ID} \
+    NEXT_PUBLIC_RELEASE=${NEXT_PUBLIC_RELEASE} NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter web build
 
 FROM node:${NODE_VERSION}-bookworm-slim AS web

@@ -379,6 +379,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/client-errors': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * 브라우저 오류 보고
+     * @description web이 처리하지 못한 오류(화면 오류, 처리 안 된 Promise, 이 API의 5xx·네트워크 실패)를 보낸다.
+     *     토큰 없이 받고, IP당 시간당 `CLIENT_ERROR_LIMIT_PER_HOUR`(기본 60)회까지다.
+     *     DB `client_errors`에 14일 보관한다. 컨테이너 로그는 배포 때마다 사라지기 때문이다.
+     */
+    post: operations['reportClientError'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -651,6 +673,33 @@ export interface components {
       roomId: components['schemas']['RoomId'];
       metOn: components['schemas']['MetOn'];
       revision: components['schemas']['Revision'];
+    };
+    /** @description 브라우저에서 난 오류 하나. 화면이 안 뜨거나 요청이 실패한 원인을 재현 없이 보려고 모은다. 토큰, 초대 비밀값, 사진은 담지 않는다. */
+    ClientErrorReport: {
+      /**
+       * @description `error` window.onerror / `unhandledrejection` 처리 안 된 Promise / `render` React 오류 경계 / `api` 이 API 요청이 5xx나 네트워크 오류로 실패
+       * @enum {string}
+       */
+      kind: 'error' | 'unhandledrejection' | 'render' | 'api';
+      message: string;
+      stack?: string;
+      /**
+       * @description `location.pathname`만. 쿼리와 `#`(초대 비밀값이 있다)은 보내지 않는다.
+       * @example /r/Zk3uP1xQx0aN8sYbVb2c9w/join
+       */
+      path: string;
+      /** @description `api`일 때 실패한 응답의 `x-request-id`. 서버 로그와 맞춰 본다. */
+      requestId?: string;
+      /** @description `api`일 때 HTTP 상태 (네트워크 오류는 0) */
+      status?: number;
+      /** @description `api`일 때 Problem `code` */
+      code?: string;
+      /** @description web 빌드의 커밋 sha */
+      release?: string;
+    };
+    ClientErrorReceived: {
+      /** @constant */
+      received: true;
     };
     /** @description 내 설정 바꾸기 (화면 09 동의 시트, 화면 10) */
     UpdateMeRequest: {
@@ -2110,6 +2159,43 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      default: components['responses']['ServerError'];
+    };
+  };
+  reportClientError: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "kind": "api",
+         *       "message": "POST /rooms/{roomId}/participants failed",
+         *       "path": "/r/Zk3uP1xQx0aN8sYbVb2c9w/join",
+         *       "requestId": "7c0e2b1d-5a8f-4e7a-9b1d-2f6c3e8a9d10",
+         *       "status": 502,
+         *       "code": "internal_error"
+         *     }
+         */
+        'application/json': components['schemas']['ClientErrorReport'];
+      };
+    };
+    responses: {
+      /** @description 받음 */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientErrorReceived'];
+        };
+      };
+      400: components['responses']['ValidationFailed'];
+      429: components['responses']['RateLimited'];
       default: components['responses']['ServerError'];
     };
   };

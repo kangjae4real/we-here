@@ -185,6 +185,7 @@ pnpm --filter api test:e2e
 | `API_DOCS` | `NODE_ENV=production`이면 `off`, 아니면 `on` | `/docs` Swagger UI와 `/docs/openapi.json`, `/docs/openapi.yaml` 제공 여부 |
 | `ROOM_CREATE_LIMIT_PER_HOUR` | `10` | IP당 1시간 방 만들기 횟수. 방 참여에도 같은 값을 따로 적용합니다 |
 | `INVITE_PREVIEW_LIMIT_PER_HOUR` | `60` | IP당 1시간 초대 미리보기 횟수 |
+| `CLIENT_ERROR_LIMIT_PER_HOUR` | `60` | IP당 1시간 브라우저 오류 보고 횟수 |
 | `PHOTO_LIMIT_PER_PARTICIPANT` | `2000` | 참여자당 저장할 수 있는 사진 수 |
 | `CHAT_ROOM_HOURLY_LIMIT` | `30` | 방마다 1시간 AI 답변 수 |
 | `CHAT_DAILY_LIMIT` | `500` | 서비스 전체 하루(KST) AI 답변 수 |

@@ -23,6 +23,7 @@ export interface Config {
   databaseUrl: string;
   roomCreateLimitPerHour: number;
   invitePreviewLimitPerHour: number;
+  clientErrorLimitPerHour: number;
   photoLimitPerParticipant: number;
   chatRoomHourlyLimit: number;
   chatDailyLimit: number;
@@ -126,6 +127,7 @@ export function readConfig(
     databaseUrl: required('DATABASE_URL'),
     roomCreateLimitPerHour: int('ROOM_CREATE_LIMIT_PER_HOUR', 10, 1),
     invitePreviewLimitPerHour: int('INVITE_PREVIEW_LIMIT_PER_HOUR', 60, 1),
+    clientErrorLimitPerHour: int('CLIENT_ERROR_LIMIT_PER_HOUR', 60, 1),
     photoLimitPerParticipant: int('PHOTO_LIMIT_PER_PARTICIPANT', 2000, 1),
     chatRoomHourlyLimit: int('CHAT_ROOM_HOURLY_LIMIT', 30, 1),
     chatDailyLimit: int('CHAT_DAILY_LIMIT', 500, 1),

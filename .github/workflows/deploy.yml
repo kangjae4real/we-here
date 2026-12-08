@@ -41,6 +41,7 @@ jobs:
           build-args: |
             API_URL=http://api:4000
             NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=${{ vars.NAVER_MAP_CLIENT_ID }}
+            NEXT_PUBLIC_RELEASE=${{ env.SHA }}
           tags: we-here-web:${{ env.SHA }}
           load: true
           cache-from: type=gha,scope=web

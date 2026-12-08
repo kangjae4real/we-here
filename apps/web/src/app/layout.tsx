@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { geistMono, geistSans } from "./fonts";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
+import { ErrorReporter } from "@/features/ui/ErrorReporter";
 import { MotionProvider } from "@/features/ui/MotionProvider";
 
 export const viewport: Viewport = {
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <ErrorReporter />
         <MotionProvider>{children}</MotionProvider>
       </body>
     </html>

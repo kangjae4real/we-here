@@ -92,7 +92,8 @@ FE는 모르는 code를 \`status\` 기준 기본 문구로 처리한다.
       type: {
         type: 'string',
         format: 'uri',
-        description: '오류 종류 URI. `https://we-here.app/problems/{code}` 꼴이다.',
+        description:
+          '오류 종류 URI. `https://we-here.app/problems/{code}` 꼴이다.',
         examples: ['https://we-here.app/problems/room_expired'],
       },
       title: {
@@ -129,7 +130,8 @@ FE는 모르는 code를 \`status\` 기준 기본 문구로 처리한다.
             },
             code: {
               type: 'string',
-              description: '필드 오류 종류 (`required`, `too_long`, `invalid_format`, `unknown_field` 등)',
+              description:
+                '필드 오류 종류 (`required`, `too_long`, `invalid_format`, `unknown_field` 등)',
               examples: ['too_long'],
             },
           },
@@ -232,7 +234,8 @@ A가 나간 뒤 들어오면 A(파란 원)를 받는다. 꽉 찼으면 null.
       status: {
         type: 'string',
         enum: ['open', 'full'],
-        description: '`open` 자리가 남아 있어 참여할 수 있음 / `full` 두 명이 다 있음 (S7)',
+        description:
+          '`open` 자리가 남아 있어 참여할 수 있음 / `full` 두 명이 다 있음 (S7)',
       },
     },
   },
@@ -331,7 +334,11 @@ A가 나간 뒤 들어오면 A(파란 원)를 받는다. 꽉 찼으면 null.
     ],
     properties: {
       roomId: { $ref: '#/components/schemas/RoomId' },
-      name: { type: 'string', description: '방 이름', examples: ['우리가 마주칠 뻔한 곳'] },
+      name: {
+        type: 'string',
+        description: '방 이름',
+        examples: ['우리가 마주칠 뻔한 곳'],
+      },
       metOn: { $ref: '#/components/schemas/MetOn' },
       expiresAt: {
         type: 'string',
@@ -376,7 +383,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   },
   UpdateRoomRequest: {
     type: 'object',
-    description: '처음 만난 날 고치기 (화면 10). 마주칠 뻔한 순간 계산 기준이 바뀐다.',
+    description:
+      '처음 만난 날 고치기 (화면 10). 마주칠 뻔한 순간 계산 기준이 바뀐다.',
     required: ['metOn'],
     additionalProperties: false,
     properties: { metOn: { $ref: '#/components/schemas/MetOn' } },
@@ -391,6 +399,59 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       revision: { $ref: '#/components/schemas/Revision' },
     },
   },
+  ClientErrorReport: {
+    type: 'object',
+    description:
+      '브라우저에서 난 오류 하나. 화면이 안 뜨거나 요청이 실패한 원인을 재현 없이 보려고 모은다. 토큰, 초대 비밀값, 사진은 담지 않는다.',
+    required: ['kind', 'message', 'path'],
+    additionalProperties: false,
+    properties: {
+      kind: {
+        type: 'string',
+        enum: ['error', 'unhandledrejection', 'render', 'api'],
+        description:
+          '`error` window.onerror / `unhandledrejection` 처리 안 된 Promise / `render` React 오류 경계 / `api` 이 API 요청이 5xx나 네트워크 오류로 실패',
+      },
+      message: { type: 'string', minLength: 1, maxLength: 500 },
+      stack: { type: 'string', maxLength: 4000 },
+      path: {
+        type: 'string',
+        maxLength: 200,
+        pattern: '^/[^?#]*$',
+        description:
+          '`location.pathname`만. 쿼리와 `#`(초대 비밀값이 있다)은 보내지 않는다.',
+        examples: ['/r/Zk3uP1xQx0aN8sYbVb2c9w/join'],
+      },
+      requestId: {
+        type: 'string',
+        maxLength: 64,
+        description:
+          '`api`일 때 실패한 응답의 `x-request-id`. 서버 로그와 맞춰 본다.',
+      },
+      status: {
+        type: 'integer',
+        minimum: 0,
+        maximum: 599,
+        description: '`api`일 때 HTTP 상태 (네트워크 오류는 0)',
+      },
+      code: {
+        type: 'string',
+        maxLength: 64,
+        description: '`api`일 때 Problem `code`',
+      },
+      release: {
+        type: 'string',
+        maxLength: 40,
+        description: 'web 빌드의 커밋 sha',
+      },
+    },
+  },
+  ClientErrorReceived: {
+    type: 'object',
+    required: ['received'],
+    additionalProperties: false,
+    properties: { received: { type: 'boolean', const: true } },
+  },
   UpdateMeRequest: {
     type: 'object',
     description: '내 설정 바꾸기 (화면 09 동의 시트, 화면 10)',
@@ -399,7 +460,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
     properties: {
       aiConsent: {
         type: 'boolean',
-        description: 'AI 채팅에 내 사진 기록을 쓰는 데 동의하면 true, 철회하면 false',
+        description:
+          'AI 채팅에 내 사진 기록을 쓰는 데 동의하면 true, 철회하면 false',
       },
     },
   },
@@ -495,7 +557,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       },
       subSecTimeOriginal: {
         type: 'string',
-        description: 'EXIF SubSecTimeOriginal (초 아래 자리). `dedupeKey`에 들어간다.',
+        description:
+          'EXIF SubSecTimeOriginal (초 아래 자리). `dedupeKey`에 들어간다.',
         examples: ['123'],
       },
       offsetTimeOriginal: {
@@ -615,7 +678,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
   },
   Photo: {
     type: 'object',
-    description: '서버에 저장된 사진 한 장 (지도 점 하나). 원본 사진은 없고 메타데이터와 썸네일만 있다.',
+    description:
+      '서버에 저장된 사진 한 장 (지도 점 하나). 원본 사진은 없고 메타데이터와 썸네일만 있다.',
     required: [
       'id',
       'participantId',
@@ -642,7 +706,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       participantId: {
         type: 'string',
         format: 'uuid',
-        description: '올린 사람. `participants`에서 슬롯(점 모양과 색)을 찾는다.',
+        description:
+          '올린 사람. `participants`에서 슬롯(점 모양과 색)을 찾는다.',
       },
       dedupeKey: {
         type: 'string',
@@ -663,7 +728,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       takenUtc: {
         type: 'string',
         format: 'date-time',
-        description: '`takenLocal`을 `tzOffsetMin`으로 UTC로 바꾼 값. 두 사람 사진을 비교할 때 쓴다.',
+        description:
+          '`takenLocal`을 `tzOffsetMin`으로 UTC로 바꾼 값. 두 사람 사진을 비교할 때 쓴다.',
         examples: ['2022-04-09T06:12:00Z'],
       },
       tzOffsetMin: {
@@ -746,7 +812,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       },
       uncertain: {
         type: 'boolean',
-        description: '두 사진 중 하나라도 시각이 불확실하면(`Photo.uncertain`) true',
+        description:
+          '두 사진 중 하나라도 시각이 불확실하면(`Photo.uncertain`) true',
       },
     },
   },
@@ -797,7 +864,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       cellId: {
         type: 'string',
         pattern: '^P-[a-z0-9]+$',
-        description: '`P-` + geohash 7자리. 채팅 근거 칩이 이 id로 장소를 연다.',
+        description:
+          '`P-` + geohash 7자리. 채팅 근거 칩이 이 id로 장소를 연다.',
         examples: ['P-wydm9qy'],
       },
       lat: { type: 'number', description: '칸 중심 위도' },
@@ -974,7 +1042,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
       revision: { $ref: '#/components/schemas/Revision' },
       criteria: {
         type: 'object',
-        description: '마주칠 뻔한 순간 기준값. 카드의 기준 문구가 이 값을 읽는다.',
+        description:
+          '마주칠 뻔한 순간 기준값. 카드의 기준 문구가 이 값을 읽는다.',
         required: ['radiusM', 'windowMin', 'mergeGapMin'],
         properties: {
           radiusM: {
@@ -984,7 +1053,8 @@ FE는 폴링 중 이 값이 바뀌면 \`GET /rooms/{roomId}/chat/messages?after=
           },
           windowMin: {
             type: 'integer',
-            description: '두 사진 시각 차이가 이 값(분) 이하여야 마주칠 뻔한 순간',
+            description:
+              '두 사진 시각 차이가 이 값(분) 이하여야 마주칠 뻔한 순간',
             examples: [60],
           },
           mergeGapMin: {
