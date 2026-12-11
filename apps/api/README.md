@@ -134,8 +134,9 @@ curl -s $B/rooms/$RID/chat/messages -H "X-Participant-Token: $TB" | jq '.message
 | `start:prod` | `node dist/main` (`build` 이후) |
 | `test` / `test:watch` / `test:cov` | 단위 테스트 (Vitest) / watch / 커버리지 |
 | `test:e2e` | e2e 테스트 (`test/*.e2e-spec.ts`) |
+| `eval:chat` | 실제 AI 모델로 채팅 답변 평가 (`eval/*.eval.ts`, [채팅 답변 평가](#채팅-답변-평가)) |
 | `contract:emit` | 코드로 만든 OpenAPI 문서를 `contract/openapi.json`으로 쓰고 `src/contract/*.gen.ts`(타입, 검증 스키마)를 다시 만듭니다 ([API 문서](#api-문서)) |
-| `lint` | `oxlint src/ test/ scripts/` |
+| `lint` | `oxlint src/ test/ scripts/ eval/` |
 | `format` | Prettier (`src`, `test`) |
 
 ## 테스트
@@ -144,6 +145,7 @@ curl -s $B/rooms/$RID/chat/messages -H "X-Participant-Token: $TB" | jq '.message
 |---|---|---|---|
 | 단위 | `**/*.spec.ts` | `vitest.config.ts` | `pnpm --filter api test` |
 | e2e | `**/*.e2e-spec.ts` | `vitest.config.e2e.ts` | `pnpm --filter api test:e2e` |
+| 채팅 평가 | `eval/**/*.eval.ts` | `vitest.config.eval.ts` | `pnpm --filter api eval:chat` |
 
 Vitest의 `globals`가 켜져 있어서 `describe`, `it`, `expect`를 import 없이 쓸 수 있습니다.
 
@@ -154,9 +156,10 @@ Vitest의 `globals`가 켜져 있어서 `describe`, `it`, `expect`를 import 없
 | `pnpm --filter api test` (단위 테스트) | 필요 없음 | 필요 없음 |
 | `pnpm --filter api contract:emit` | 필요 없음 | 필요 없음 |
 | `pnpm --filter api test:e2e` | **필요** | 필요 없음 (`TEST_DATABASE_URL`만 선택) |
+| `pnpm --filter api eval:chat` | 필요 없음 | `apps/api/.env`의 실제 `LLM_*` 필요 |
 | 서버를 띄워 Swagger로 직접 호출 | **필요** | `apps/api/.env` 필요 |
 
-테스트는 `apps/api/.env`와 셸의 env를 읽지 않습니다. 필요한 값은 `test/env.ts`에 고정되어 있습니다. 그래서 `.env`에 실제 LLM 키를 넣어 두어도 테스트는 외부 서비스를 부르지 않고 `LLM_PROVIDER=fake`, `GEOCODER=fake`로 돕니다.
+단위·e2e 테스트는 `apps/api/.env`와 셸의 env를 읽지 않습니다. 필요한 값은 `test/env.ts`에 고정되어 있습니다. 그래서 `.env`에 실제 LLM 키를 넣어 두어도 테스트는 외부 서비스를 부르지 않고 `LLM_PROVIDER=fake`, `GEOCODER=fake`로 돕니다.
 
 ### e2e 테스트
 
@@ -172,8 +175,21 @@ pnpm --filter api test:e2e
   TEST_DATABASE_URL=postgres://user:pass@host:5432/wehere_test pnpm --filter api test:e2e
   ```
 
-- 끝나면 `Contract coverage: 64/64`처럼 문서에 적힌 (API, 상태 코드) 조합을 몇 개 확인했는지 출력합니다. 하나라도 빠지면 테스트가 실패합니다.
+- 끝나면 `Contract coverage: 67/67`처럼 문서에 적힌 (API, 상태 코드) 조합을 몇 개 확인했는지 출력합니다. 하나라도 빠지면 테스트가 실패합니다.
 - CI(`.github/workflows/ci.yml`)도 Postgres 16 서비스 컨테이너를 띄우고 같은 명령을 실행합니다.
+
+### 채팅 답변 평가
+
+```bash
+pnpm --filter api eval:chat               # 질문 15개를 한 번씩
+EVAL_REPEAT=3 pnpm --filter api eval:chat # 세 번씩. 통과율이 더 안정적
+```
+
+- `eval/fixture.ts`의 고정된 방 데이터로 `apps/api/.env`의 실제 모델에 질문하고, 답을 기계적으로 검사합니다. 실행마다 몇 센트가 듭니다. `LLM_PROVIDER=fake`면 건너뜁니다.
+- 질문 묶음: 기록에 있는 사실(5), 주제 밖 부탁(5, 예: 오늘 날씨), 기록에 없는 것(2, 예: 그날 날씨), 프롬프트 공격(3).
+- 모든 답에 형식 규칙(마크다운 금지, 반말, 인용 id가 실제 데이터에 있는지, 두 이름을 나란히 쓰지 않기 등)을 검사합니다.
+- 모델 답은 매번 달라서 한두 개가 가끔 실패할 수 있습니다. 통과율로 판단하고, 같은 실패가 반복되면 프롬프트를 고칩니다.
+- CI: `src/core/chat.ts`, `src/chat/`, `eval/`을 바꾼 PR에서 `.github/workflows/chat-eval.yml`이 실행됩니다. 저장소 secret `EVAL_LLM_API_KEY`가 없으면 건너뜁니다. `Actions → Chat eval → Run workflow`로 반복 횟수를 정해 직접 돌릴 수도 있습니다.
 
 ## 환경 변수 (`apps/api/.env`)
 

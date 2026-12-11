@@ -7,6 +7,7 @@
 | 모노레포 | pnpm 11 workspace, Turborepo 2.11 |
 | `apps/web` | Next.js 16 (App Router, Turbopack, React Compiler), React 19, Tailwind CSS v4, shadcn/ui (Base UI), Motion, Storybook 10, Biome |
 | `apps/api` | NestJS 12 (ESM), Vitest, oxlint, Prettier |
+| `apps/e2e` | Playwright (iPhone Safari, Android Chrome) 브라우저 e2e와 운영 스모크 테스트 |
 
 ## 시작하기
 
@@ -89,7 +90,7 @@ docker compose down              # 컨테이너 삭제. DB 볼륨은 남고, -v�
   docker build --target web --build-arg API_URL=http://api:4000 \
     --build-arg NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=... -t we-here-web:local .
   ```
-- **운영 서버(OCI):** Caddy(HTTPS) → web → api → Postgres 구성으로, Mac에서 `--platform linux/arm64`로 빌드한 이미지를 서버에 올려 씁니다. 배포 설정과 순서는 OCI 운영 저장소의 `deploy/we-here/README.md`에 있습니다.
+- **운영 서버(OCI):** Caddy(HTTPS) → web → api → Postgres 구성입니다. 배포는 GitHub Actions가 자동으로 합니다([배포](#배포)). 서버 쪽 설정(`deploy.sh`, 수동 롤백, 오류 조회)은 OCI 운영 저장소의 `deploy/we-here/README.md`에 있습니다.
 
 처음 빌드할 때는 의존성을 모두 내려받느라 몇 분 걸립니다. 이후에는 BuildKit 캐시를 재사용해서 `pnpm-lock.yaml`이 바뀌지 않으면 의존성 내려받기를 건너뜁니다.
 
@@ -111,15 +112,23 @@ we-here/
 │   │   ├── biome.json            # lint/format 설정
 │   │   ├── components.json       # shadcn/ui CLI 설정
 │   │   └── next.config.ts
-│   └── api/                      # NestJS 백엔드
-│       ├── src/                  # main.ts, app.ts, 기능별 controller/service, core(순수 로직), contract(OpenAPI)
-│       ├── test/                 # e2e 테스트 (*.e2e-spec.ts)
-│       ├── nest-cli.json
-│       ├── oxlint.json
-│       └── vitest.config*.ts
+│   ├── api/                      # NestJS 백엔드
+│   │   ├── src/                  # main.ts, app.ts, 기능별 controller/service, core(순수 로직), contract(OpenAPI)
+│   │   ├── test/                 # HTTP e2e 테스트 (*.e2e-spec.ts)
+│   │   ├── eval/                 # 실제 AI 모델로 채팅 답변 평가 (*.eval.ts)
+│   │   ├── migrations/           # SQL 마이그레이션
+│   │   ├── nest-cli.json
+│   │   ├── oxlint.json
+│   │   └── vitest.config*.ts
+│   └── e2e/                      # Playwright 브라우저 테스트
+│       ├── tests/                # 시나리오 (초대, 사진, 채팅, 나가기)
+│       ├── smoke/                # 배포 직후 운영 사이트 스모크 테스트
+│       ├── fixtures/             # 테스트 사진과 생성 스크립트 (make-photos.mjs)
+│       └── playwright*.config.ts
+├── .github/workflows/            # ci.yml, deploy.yml, chat-eval.yml
 ├── contract/openapi.json         # api가 코드에서 만드는 OpenAPI 문서. web 클라이언트(api:gen)의 원본
 ├── compose.yaml                  # Postgres + api 컨테이너 (web은 호스트에서 실행)
-├── Dockerfile                    # api 이미지
+├── Dockerfile                    # api, web 이미지 (타깃별)
 ├── package.json                  # 루트 스크립트 (turbo 호출)
 ├── pnpm-workspace.yaml           # workspace 범위, allowBuilds
 ├── pnpm-lock.yaml                # 모든 앱이 공유하는 lockfile
@@ -200,6 +209,70 @@ pnpm --filter api test
 
 [`apps/api/README.md`](apps/api/README.md#스크립트)를 보세요.
 
+### e2e (`apps/e2e`)
+
+| 명령 | 내용 |
+|---|---|
+| `test:local` | api와 web을 빌드한 뒤 Playwright 시나리오 실행. 로컬에서는 이것을 씁니다 |
+| `test` | 빌드 없이 시나리오만 실행 (CI가 빌드한 뒤 부름) |
+| `smoke` | `SMOKE_URL`의 사이트에 스모크 테스트 실행 (배포 직후 CI가 부름) |
+| `check-types` | `tsc` 타입 검사 |
+
+## 테스트
+
+| 무엇을 | 명령 | 필요한 것 |
+|---|---|---|
+| web 순수 로직 | `pnpm --filter web test` | 없음 |
+| api 단위 | `pnpm --filter api test` | 없음 |
+| api HTTP e2e | `pnpm --filter api test:e2e` | Postgres |
+| 브라우저 시나리오 | `pnpm --filter e2e test:local` | Postgres |
+| 채팅 답변 평가 | `pnpm --filter api eval:chat` | `apps/api/.env`의 실제 LLM 설정 (실행마다 몇 센트) |
+
+Postgres는 `docker compose up -d db`로 띄웁니다.
+
+### 브라우저 시나리오 (`apps/e2e`)
+
+```bash
+docker compose up -d db
+pnpm --filter e2e exec playwright install chromium webkit   # 처음 한 번
+pnpm --filter e2e test:local
+```
+
+- 두 사람(브라우저 두 개)이 함께 움직이는 시나리오를 iPhone 15(Safari)와 Pixel 7(Chrome)에서 각각 실행합니다.
+
+  | 파일 | 시나리오 |
+  |---|---|
+  | `tests/invite.spec.ts` | 방 만들기 → 초대 링크로 참여 → 둘 다 방으로 들어감. 꽉 찬 방의 초대 링크는 그렇다고 알려 줌 |
+  | `tests/photos.spec.ts` | 둘이 사진을 올림 → 상대도 올린 사진을 알려 줌 → 리플레이에 마주칠 뻔한 순간이 나옴 |
+  | `tests/chat.spec.ts` | 둘 다 AI에 동의해야 채팅이 열림 → 두 사람이 같은 답과 근거를 봄 |
+  | `tests/leave.spec.ts` | 상대 자리를 비우면 상대에게 안내 화면이 나오고 초대가 다시 열림 |
+
+- `test:local`은 api를 포트 4100(가짜 LLM, 가짜 장소 이름), web을 포트 3100으로 띄웁니다. 지도 키 없이 빌드해서 대체 지도로 돕니다. DB는 개발용 `wehere`를 쓰고, 바꾸려면 `E2E_DATABASE_URL`을 넘깁니다.
+- 테스트 중 페이지 오류가 나거나 브라우저 오류 보고(`/client-errors`)가 생기면 실패합니다.
+- 테스트 사진은 `apps/e2e/fixtures/`에 들어 있습니다. 다시 만들려면 `node apps/e2e/fixtures/make-photos.mjs`.
+- 실패한 테스트의 스크린샷과 trace는 `apps/e2e/test-results/`에 남습니다. trace는 `pnpm --filter e2e exec playwright show-trace <trace.zip>`으로 엽니다. CI에서는 HTML 리포트를 `playwright-report` artifact로 올립니다.
+
+### 채팅 답변 평가
+
+채팅 프롬프트(`apps/api/src/core/chat.ts`의 `RULES`)를 바꾸면 실제 모델에 질문 15개를 던져 사실, 형식, 주제 밖 질문, 프롬프트 공격 처리를 검사합니다. 자세한 내용은 [`apps/api/README.md`](apps/api/README.md#채팅-답변-평가)에 있습니다.
+
+## 배포
+
+`develop`에 병합하면 GitHub Actions가 운영 서버(OCI)에 자동으로 배포합니다.
+
+1. **CI** (`ci.yml`): lint, web 빌드·테스트, api 단위·e2e 테스트, 브라우저 시나리오가 모두 통과해야 다음으로 갑니다.
+2. **배포** (`deploy.yml`의 `deploy`): arm64 러너에서 api·web 이미지를 만들어 SSH로 서버에 보냅니다. 서버의 `deploy.sh`가 새 이미지로 바꾸고, 정상(healthy)이 되지 않으면 바로 이전 이미지로 되돌립니다. 끝나면 `/api/v1/health`를 확인합니다.
+3. **스모크 테스트** (`deploy.yml`의 `smoke`): 운영 사이트에서 iPhone 브라우저 두 개로 방 만들기 → 참여 → 둘 다 나가기를 합니다(`apps/e2e/smoke/prod.spec.ts`). 실패하면 이전 이미지로 자동 롤백합니다. 그사이 더 새 배포가 올라갔으면 되돌리지 않습니다.
+
+- `Actions → Deploy → Run workflow`로 `develop`을 다시 배포할 수 있습니다.
+- 필요한 저장소 설정
+  - Secrets: `OCI_SSH_KEY`(서버에서 `deploy.sh`만 실행할 수 있는 키), `OCI_HOST`, `OCI_KNOWN_HOSTS`, `EVAL_LLM_API_KEY`(채팅 평가, 없으면 평가를 건너뜀)
+  - Variables: `SITE_URL`, `NAVER_MAP_CLIENT_ID`, `EVAL_LLM_MODEL`(선택)
+
+### 브라우저 오류 수집
+
+web은 화면 오류, 처리되지 않은 오류, API 5xx·네트워크 실패를 `POST /api/v1/client-errors`로 보냅니다. api는 이를 `client_errors` 테이블에 14일 보관합니다. 주소는 경로만 보내서 초대 비밀값은 남지 않습니다. 배포 버전(`NEXT_PUBLIC_RELEASE`, 커밋 sha)이 함께 기록되어 어느 배포에서 난 오류인지 알 수 있습니다. 운영에서 조회하는 명령은 OCI 운영 저장소의 `deploy/we-here/README.md`에 있습니다.
+
 ## web
 
 ### 주요 설정
@@ -254,7 +327,7 @@ shadcn CLI는 세미콜론 없이 코드를 생성하기 때문에 Biome 포맷�
 
 ## 브랜치와 커밋
 
-- PR과 `develop`/`main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 `.node-version`의 Node에서 `pnpm lint`, web 빌드·테스트, api 단위·e2e 테스트, `docker compose build`(api 이미지)를 실행합니다.
+- PR과 `develop`/`main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 `.node-version`의 Node에서 `pnpm lint`, web 빌드·테스트, api 단위·e2e 테스트, 브라우저 시나리오, `docker compose build`(api 이미지)를 실행합니다. 채팅 프롬프트를 고친 PR에는 채팅 답변 평가(`chat-eval.yml`)도 돕니다.
 - 작업 브랜치는 `develop`에서 만들고, PR도 `develop`으로 올립니다.
 - 커밋 메시지는 `chore: ...`, `docs: ...` 같은 Conventional Commits 형식을 따릅니다.
 
