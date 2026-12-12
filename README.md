@@ -121,7 +121,7 @@ we-here/
 │   │   ├── oxlint.json
 │   │   └── vitest.config*.ts
 │   └── e2e/                      # Playwright 브라우저 테스트
-│       ├── tests/                # 시나리오 (초대, 사진, 채팅, 나가기)
+│       ├── tests/                # 시나리오 (초대, 사진, 지도, 채팅, 나가기)
 │       ├── smoke/                # 배포 직후 운영 사이트 스모크 테스트
 │       ├── fixtures/             # 테스트 사진과 생성 스크립트 (make-photos.mjs)
 │       └── playwright*.config.ts
@@ -238,13 +238,14 @@ pnpm --filter e2e exec playwright install chromium webkit   # 처음 한 번
 pnpm --filter e2e test:local
 ```
 
-- 두 사람(브라우저 두 개)이 함께 움직이는 시나리오를 iPhone 15(Safari)와 Pixel 7(Chrome)에서 각각 실행합니다.
+- 아래 시나리오를 iPhone 15(Safari)와 Pixel 7(Chrome)에서 각각 실행합니다. 대부분 두 사람(브라우저 두 개)이 함께 움직입니다.
 
   | 파일 | 시나리오 |
   |---|---|
   | `tests/invite.spec.ts` | 방 만들기 → 초대 링크로 참여 → 둘 다 방으로 들어감. 꽉 찬 방의 초대 링크는 그렇다고 알려 줌 |
   | `tests/photos.spec.ts` | 둘이 사진을 올림 → 상대도 올린 사진을 알려 줌 → 리플레이에 마주칠 뻔한 순간이 나옴 |
   | `tests/chat.spec.ts` | 둘 다 AI에 동의해야 채팅이 열림 → 두 사람이 같은 답과 근거를 봄 |
+  | `tests/map.spec.ts` | 지도의 사진 점을 누르면 강조되고 누가·언제·어디서 찍었는지 카드가 뜸. 다시 누르거나 닫거나 탭을 바꾸면 사라짐. 숫자 묶음을 누르면 사진이 낱개로 보일 때까지 확대됨 |
   | `tests/leave.spec.ts` | 상대 자리를 비우면 상대에게 안내 화면이 나오고 초대가 다시 열림 |
 
 - `test:local`은 api를 포트 4100(가짜 LLM, 가짜 장소 이름), web을 포트 3100으로 띄웁니다. 지도 키 없이 빌드해서 대체 지도로 돕니다. DB는 개발용 `wehere`를 쓰고, 바꾸려면 `E2E_DATABASE_URL`을 넘깁니다.

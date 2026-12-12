@@ -15,6 +15,7 @@ import type { Moment, Room, Who } from "../model";
 import {
   type Dot,
   densest,
+  FIT_MAX_K,
   fanOut,
   groupDots,
   pin,
@@ -36,6 +37,8 @@ export function Overlay({
   room,
   scene,
   scale,
+  onPick,
+  onCluster,
   children,
 }: {
   ref: Ref<SVGSVGElement>;
@@ -43,6 +46,10 @@ export function Overlay({
   scene: MapScene;
   /** Quantized --k, for clustering. 0 until the camera is placed. */
   scale: number;
+  /** A single photo dot was tapped. Without it the dots don't take taps. */
+  onPick?: (id: string) => void;
+  /** A cluster was tapped: the ids of its photos. */
+  onCluster?: (ids: string[]) => void;
   /** Placeholder base map, drawn under the layers. */
   children?: ReactNode;
 }) {
@@ -108,7 +115,15 @@ export function Overlay({
             </g>
           )}
           {scene.dots !== "none" && !moment && (
-            <Dots dots={shown} fresh={fresh} scale={scale} dim={scene.heat} />
+            <Dots
+              dots={shown}
+              fresh={fresh}
+              picked={scene.picked}
+              scale={scale}
+              dim={scene.heat}
+              onPick={onPick}
+              onCluster={onCluster}
+            />
           )}
           {scene.ghostB && (
             <g style={pin(densest(dots.filter((d) => d.who === "a")))}>
@@ -143,26 +158,39 @@ export function Overlay({
   );
 }
 
+/** Tap target around a single dot (px radius): the dot itself is only 14px across. */
+const HIT_R = 14;
+
 function Dots({
   dots,
   fresh,
+  picked,
   scale,
   dim,
+  onPick,
+  onCluster,
 }: {
   dots: Dot[];
   /** Dots to draw enlarged with a halo: the replay scan's current month. */
   fresh: ReadonlySet<string>;
+  /** The tapped photo: drawn highlighted and on top, even out of its cluster. */
+  picked: string | null;
   scale: number;
   dim: boolean;
+  onPick?: (id: string) => void;
+  onCluster?: (ids: string[]) => void;
 }) {
   const groups = groupDots(dots, scale);
+  // Zoomed all the way in (a tapped cluster's fit), every photo gets its own dot.
+  const min = scale >= FIT_MAX_K ? Number.POSITIVE_INFINITY : CLUSTER_MIN;
   const clusters = groups
-    .filter((g) => g.members.length >= CLUSTER_MIN)
+    .filter((g) => g.members.length >= min)
     .map((g) => ({
       key: `c-${g.id}`,
       p: g.p,
       who: g.who,
       n: g.members.length,
+      ids: g.members.map((d) => d.id),
       paired: false,
       dx: 0,
       dy: 0,
@@ -187,19 +215,40 @@ function Dots({
   // Loose dots first, clusters on top. Loose dots that would cover each other (photos
   // a few meters apart, or both people at one spot) spread out around their spot.
   const loose = groups
-    .filter((g) => g.members.length < CLUSTER_MIN)
+    .filter((g) => g.members.length < min)
     .flatMap((g) => g.members);
+  const singles = fanOut(loose, scale).map((d) => ({
+    key: d.id,
+    p: d as XY,
+    who: d.who,
+    n: 1,
+    ids: [d.id],
+    paired: false,
+    dx: d.dx,
+    dy: d.dy,
+  }));
+  // The picked dot goes last so nothing covers it. Zoomed out into a cluster, it is drawn
+  // again on its own spot, so the highlight never disappears into a count.
+  const pick = singles.find((m) => m.key === picked);
+  const lost = picked && !pick ? dots.find((d) => d.id === picked) : undefined;
   const marks = [
-    ...fanOut(loose, scale).map((d) => ({
-      key: d.id,
-      p: d as XY,
-      who: d.who,
-      n: 1,
-      paired: false,
-      dx: d.dx,
-      dy: d.dy,
-    })),
+    ...singles.filter((m) => m !== pick),
     ...clusters,
+    ...(pick ? [pick] : []),
+    ...(lost
+      ? [
+          {
+            key: `pick-${lost.id}`,
+            p: lost as XY,
+            who: lost.who,
+            n: 1,
+            ids: [lost.id],
+            paired: false,
+            dx: 0,
+            dy: 0,
+          },
+        ]
+      : []),
   ];
   return (
     <g opacity={dim ? 0.35 : 1} className="transition-opacity duration-300">
@@ -213,12 +262,51 @@ function Dots({
           delay={Math.min(i * 0.012, 0.45)}
         >
           {m.n > 1 ? (
-            <Cluster who={m.who} n={m.n} left={m.paired && m.who === "a"} />
+            // biome-ignore lint/a11y/noStaticElementInteractions: the svg is aria-hidden; zooming in is a pointer shortcut to the dots underneath
+            <g
+              data-cluster={m.n}
+              className={
+                onCluster ? "pointer-events-auto cursor-pointer" : undefined
+              }
+              onClick={
+                onCluster &&
+                ((e) => {
+                  e.stopPropagation();
+                  onCluster(m.ids);
+                })
+              }
+            >
+              {onCluster && <circle r={HIT_R + 4} fill="transparent" />}
+              <Cluster who={m.who} n={m.n} left={m.paired && m.who === "a"} />
+            </g>
           ) : (
-            <SvgMark
-              who={m.who}
-              state={fresh.has(m.key) ? "selected" : "base"}
-            />
+            // biome-ignore lint/a11y/noStaticElementInteractions: the svg is aria-hidden; the card it opens carries the photo's details
+            <g
+              data-photo={m.key.replace(/^pick-/, "")}
+              data-picked={m.key === picked || m.key === `pick-${picked}`}
+              className={
+                onPick ? "pointer-events-auto cursor-pointer" : undefined
+              }
+              onClick={
+                onPick &&
+                ((e) => {
+                  e.stopPropagation();
+                  onPick(m.key.replace(/^pick-/, ""));
+                })
+              }
+            >
+              {onPick && <circle r={HIT_R} fill="transparent" />}
+              <SvgMark
+                who={m.who}
+                state={
+                  m.key === picked || m.key === `pick-${picked}`
+                    ? "picked"
+                    : fresh.has(m.key)
+                      ? "selected"
+                      : "base"
+                }
+              />
+            </g>
           )}
         </Pop>
       ))}
@@ -264,10 +352,10 @@ function SvgMark({
 }: {
   who: Who;
   r?: number;
-  state?: "base" | "selected" | "moment";
+  state?: "base" | "selected" | "picked" | "moment";
 }) {
   const fill = who === "a" ? "fill-a" : "fill-b";
-  const rr = state === "base" ? r : r * 1.35;
+  const rr = state === "base" ? r : state === "picked" ? r * 1.5 : r * 1.35;
   return (
     <>
       {state === "moment" && (
@@ -275,6 +363,9 @@ function SvgMark({
       )}
       {state === "selected" && (
         <circle r={rr * 1.8} className={fill} opacity={0.18} />
+      )}
+      {state === "picked" && (
+        <circle r={rr * 2.1} className={fill} opacity={0.24} />
       )}
       {who === "a" ? (
         <circle r={rr} className={fill} stroke="#fff" strokeWidth={2} />

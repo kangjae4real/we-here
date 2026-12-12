@@ -37,6 +37,10 @@ export type MapScene = {
   until: string | null;
   /** Replay camera, "YYYY-MM": frames the photos of the months just before. Lags `until`. */
   follow: string | null;
+  /** The photo whose dot was tapped: drawn highlighted, on top. */
+  picked: string | null;
+  /** Photos of a tapped cluster: the camera zooms to fit them (up to `FIT_MAX_K`). */
+  fit: readonly string[] | null;
 };
 
 /** Screen px covered by floating UI; the camera centers in the free area. */

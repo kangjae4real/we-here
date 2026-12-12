@@ -6,8 +6,20 @@ import { apart } from "./map/geo";
 
 export type Who = "a" | "b";
 export type LatLng = { lat: number; lng: number };
-/** `month`: when it was taken, "YYYY-MM" (local time), for the replay scan. */
-export type PhotoPoint = LatLng & { id: string; who: Who; month: string };
+/**
+ * `month`: when it was taken, "YYYY-MM" (local time), for the replay scan. `taken`,
+ * `place` and `src` fill the card shown when its dot is tapped.
+ */
+export type PhotoPoint = LatLng & {
+  id: string;
+  who: Who;
+  month: string;
+  /** "2022.04.09 (토) 15:12" */
+  taken: string;
+  place: string;
+  /** Thumbnail, or null when it has none. */
+  src: string | null;
+};
 
 /** One side of a 마주칠 뻔한 순간: where the photo was taken, and where the approach trail starts. */
 export type Shot = LatLng & { time: string; photo: string; from: LatLng };
@@ -250,6 +262,9 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
       lng: p.lng,
       who: whoOf.get(p.participantId) ?? "a",
       month: p.takenLocal.slice(0, 7),
+      taken: `${dayLabel(p.takenLocal)} ${p.takenLocal.slice(11, 16)}`,
+      place: p.placeLabel ?? UNNAMED,
+      src: thumbSrc(p.thumbUrl),
     })),
     moments,
     samePlaceCount: snap.story.act1.total,

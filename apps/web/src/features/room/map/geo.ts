@@ -59,6 +59,12 @@ export function setVars(el: Element, ox: number, oy: number, k: number) {
 export const quantize = (k: number) => 2 ** Math.round(Math.log2(k));
 
 const PAD = 40;
+/**
+ * Closest the camera zooms to fit a tapped cluster: px per world unit 16, about Naver
+ * zoom 20. From there on nothing is clustered, so photos stored at one rounded point
+ * (about 10 m) still come apart, fanned out around it.
+ */
+export const FIT_MAX_K = 16;
 
 /** Where the camera should be for this scene, centered in the part of the map the floating UI leaves free. */
 /** Months of photos the replay camera keeps in view behind the scan. */
@@ -126,7 +132,12 @@ export function frame(
       Math.min(fw, fh) /
       ((mobile ? 2000 : 2750) * unitsPerMeter(scene.focus.lat));
   } else {
-    const pts = cameraPoints(room, scene.follow).map(toWorld);
+    const fit = scene.fit && new Set(scene.fit);
+    const pts = (
+      fit
+        ? room.points.filter((p) => fit.has(p.id))
+        : cameraPoints(room, scene.follow)
+    ).map(toWorld);
     if (scene.dots === "none" || pts.length === 0) {
       c = ORIGIN;
       k = 2 ** (mobile ? -4.6 : -3.4);
@@ -145,7 +156,7 @@ export function frame(
       k = Math.min(
         (fw - 2 * pad) / Math.max(x1 - x0, 1),
         (fh - 2 * pad) / Math.max(y1 - y0, 1),
-        0.5,
+        fit ? FIT_MAX_K : 0.5,
       );
     }
   }
