@@ -1,4 +1,5 @@
 import { type Room as ApiRoom, type Snapshot, thumbSrc } from "@/lib/api";
+import { apart } from "./map/geo";
 
 // View model the room screens draw from, built from the API's Room + Snapshot by `toView`.
 // `a`/`b` are the API's slots A/B, so both people see the same colors (A green circle, B orange diamond).
@@ -199,20 +200,25 @@ export function toView(room: ApiRoom, snap: Snapshot): Room {
     const pa = photos.get(sa.photoId);
     const pb = photos.get(sb.photoId);
     if (!pa || !pb) continue;
-    const shot = (side: typeof sa, p: typeof pa, peer: typeof pb): Shot => ({
-      lat: p.lat,
-      lng: p.lng,
+    const [la, lb] = apart(pa, pb, e.distanceM);
+    const shot = (
+      side: typeof sa,
+      p: typeof pa,
+      at: LatLng,
+      peer: LatLng,
+    ): Shot => ({
+      ...at,
       time: side.takenLocal.slice(11, 16),
       photo: thumbSrc(p.thumbUrl) ?? NO_PHOTO,
-      from: trailStart(p, peer, e.distanceM),
+      from: trailStart(at, peer, e.distanceM),
     });
     moments.push({
       id: e.id,
       place: e.placeLabel ?? UNNAMED,
       date: dayLabel(sa.takenLocal),
       month: ym(sa.takenLocal),
-      a: shot(sa, pa, pb),
-      b: shot(sb, pb, pa),
+      a: shot(sa, pa, la, lb),
+      b: shot(sb, pb, lb, la),
       distanceM: e.distanceM,
       minutesApart: e.gapMin,
     });

@@ -15,6 +15,7 @@ import type { Moment, Room, Who } from "../model";
 import {
   type Dot,
   densest,
+  fanOut,
   groupDots,
   pin,
   rel,
@@ -133,6 +134,7 @@ export function Overlay({
               key={moment.id}
               m={moment}
               phase={scene.moment.phase}
+              scale={scale}
             />
           )}
         </>
@@ -162,6 +164,8 @@ function Dots({
       who: g.who,
       n: g.members.length,
       paired: false,
+      dx: 0,
+      dy: 0,
     }));
   // Both people at one spot is the whole point of the app: set the two clusters
   // side by side (A's count on the left) instead of letting B cover A.
@@ -180,26 +184,34 @@ function Dots({
     b.p = { x: mid.x + 12 / scale, y: mid.y };
     a.paired = b.paired = true;
   }
-  // Loose dots first, clusters on top.
+  // Loose dots first, clusters on top. Loose dots that would cover each other (photos
+  // a few meters apart, or both people at one spot) spread out around their spot.
+  const loose = groups
+    .filter((g) => g.members.length < CLUSTER_MIN)
+    .flatMap((g) => g.members);
   const marks = [
-    ...groups
-      .filter((g) => g.members.length < CLUSTER_MIN)
-      .flatMap((g) =>
-        g.members.map((d) => ({
-          key: d.id,
-          p: d as XY,
-          who: d.who,
-          n: 1,
-          paired: false,
-        })),
-      ),
+    ...fanOut(loose, scale).map((d) => ({
+      key: d.id,
+      p: d as XY,
+      who: d.who,
+      n: 1,
+      paired: false,
+      dx: d.dx,
+      dy: d.dy,
+    })),
     ...clusters,
   ];
   return (
     <g opacity={dim ? 0.35 : 1} className="transition-opacity duration-300">
       {marks.map((m, i) => (
         // Stagger the pop-in, but keep the whole wave under half a second.
-        <Pop key={m.key} p={m.p} delay={Math.min(i * 0.012, 0.45)}>
+        <Pop
+          key={m.key}
+          p={m.p}
+          dx={m.dx}
+          dy={m.dy}
+          delay={Math.min(i * 0.012, 0.45)}
+        >
           {m.n > 1 ? (
             <Cluster who={m.who} n={m.n} left={m.paired && m.who === "a"} />
           ) : (
@@ -216,23 +228,30 @@ function Dots({
 
 function Pop({
   p,
+  dx,
+  dy,
   delay,
   children,
 }: {
   p: XY;
+  /** Screen px offset from the pinned point (a dot fanned out of a pile). */
+  dx: number;
+  dy: number;
   delay: number;
   children: ReactNode;
 }) {
   return (
     <g style={pin(p)}>
-      <motion.g
-        style={AT_PIN}
-        initial={{ scale: 0 }}
-        animate={{ scale: [0, 1.15, 1] }}
-        transition={{ ...POP, duration: 0.3, delay }}
-      >
-        {children}
-      </motion.g>
+      <g transform={`translate(${dx.toFixed(2)} ${dy.toFixed(2)})`}>
+        <motion.g
+          style={AT_PIN}
+          initial={{ scale: 0 }}
+          animate={{ scale: [0, 1.15, 1] }}
+          transition={{ ...POP, duration: 0.3, delay }}
+        >
+          {children}
+        </motion.g>
+      </g>
     </g>
   );
 }
@@ -335,8 +354,24 @@ const SPARKS = [
   [0.2, -1.35, 2.5],
 ] as const;
 
+/**
+ * Closest the two moment marks are drawn (px, center to center). The camera fits the
+ * approach trails, a few hundred meters long, so shots tens of meters apart would land
+ * on top of each other.
+ */
+const MOMENT_GAP_PX = 28;
+
 /** 07a → 07b → 07c: both shots approach, then the butter ring pops between them. */
-function MomentLayer({ m, phase }: { m: Moment; phase: MomentPhase }) {
+function MomentLayer({
+  m,
+  phase,
+  scale,
+}: {
+  m: Moment;
+  phase: MomentPhase;
+  /** Quantized --k, to keep the marks apart on screen. */
+  scale: number;
+}) {
   // Reduced motion: draw the trails at their end state right away.
   const reduced = useReducedMotion();
   const loop = useLoop();
@@ -362,7 +397,16 @@ function MomentLayer({ m, phase }: { m: Moment; phase: MomentPhase }) {
   const pa = bez(af, ca, at, t);
   const pb = bez(bf, cb, bt, t);
   const mid = { x: (at.x + bt.x) / 2, y: (at.y + bt.y) / 2 };
-  const R = Math.hypot(at.x - bt.x, at.y - bt.y) * 0.78;
+  // Shots closer on screen than MOMENT_GAP_PX: push both marks apart along the line
+  // between them (A to the west when they coincide), and grow the ring to hold both.
+  const gap = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+  const push = Math.max(0, (MOMENT_GAP_PX - gap * scale) / 2);
+  const [ux, uy] =
+    gap > 0 ? [(pb.x - pa.x) / gap, (pb.y - pa.y) / gap] : [1, 0];
+  const R = Math.max(
+    Math.hypot(at.x - bt.x, at.y - bt.y) * 0.78,
+    MOMENT_GAP_PX / scale,
+  );
   const ring = phase !== "approach";
   const label = `${m.distanceM}m`;
   const pw = Math.max(44, label.length * 7 + 14);
@@ -445,10 +489,14 @@ function MomentLayer({ m, phase }: { m: Moment; phase: MomentPhase }) {
         </g>
       )}
       <g style={pin(pa)}>
-        <SvgMark who="a" r={8} state={ring ? "moment" : "selected"} />
+        <g transform={`translate(${-ux * push} ${-uy * push})`}>
+          <SvgMark who="a" r={8} state={ring ? "moment" : "selected"} />
+        </g>
       </g>
       <g style={pin(pb)}>
-        <SvgMark who="b" r={8} state={ring ? "moment" : "selected"} />
+        <g transform={`translate(${ux * push} ${uy * push})`}>
+          <SvgMark who="b" r={8} state={ring ? "moment" : "selected"} />
+        </g>
       </g>
     </g>
   );
