@@ -194,3 +194,75 @@ export function densest(dots: Dot[]): XY {
   }
   return best;
 }
+
+/** Marks whose centers are closer than this (px) cover each other: a dot is 14px plus its outline. */
+const OVERLAP_PX = 14;
+/** Distance between neighbors on a fanned-out ring (px). */
+const RING_GAP_PX = 16;
+
+/** A dot drawn (dx, dy) screen px away from its world point. */
+export type Fanned<T extends Dot> = T & { dx: number; dy: number };
+
+/**
+ * Fans out dots that would cover each other at this zoom. Each pile (either person,
+ * within a mark's width of its first dot) moves to its mean point and spreads on a small
+ * ring there, A's dots first from the left, so every photo stays visible. Offsets are in
+ * screen px, so the ring keeps its size while the map zooms between whole levels.
+ */
+export function fanOut<T extends Dot>(dots: T[], k: number): Fanned<T>[] {
+  const r = OVERLAP_PX / k;
+  const piles: { seed: T; members: T[] }[] = [];
+  for (const d of dots) {
+    const pile = piles.find(
+      (p) => Math.hypot(p.seed.x - d.x, p.seed.y - d.y) < r,
+    );
+    if (pile) pile.members.push(d);
+    else piles.push({ seed: d, members: [d] });
+  }
+  return piles.flatMap(({ members }) => {
+    const n = members.length;
+    if (n === 1) return [{ ...members[0], dx: 0, dy: 0 }];
+    const x = members.reduce((s, d) => s + d.x, 0) / n;
+    const y = members.reduce((s, d) => s + d.y, 0) / n;
+    const radius = RING_GAP_PX / (2 * Math.sin(Math.PI / n));
+    const order = [
+      ...members.filter((d) => d.who === "a"),
+      ...members.filter((d) => d.who === "b"),
+    ];
+    return order.map((d, i) => {
+      const t = Math.PI + (2 * Math.PI * i) / n;
+      return { ...d, x, y, dx: radius * Math.cos(t), dy: radius * Math.sin(t) };
+    });
+  });
+}
+
+/** Smallest gap (m) two shots of one moment are drawn apart. */
+const MIN_APART_M = 4;
+
+/**
+ * Where the replay draws the two shots of a moment. The API rounds photo positions to
+ * about 10 m, so two shots a few meters apart can arrive as one point; drawn there, B
+ * covers A, both trails come in on one line, and the ring has no size. Points that
+ * coincide are set apart east-west around that spot (A to the west) by the measured
+ * distance, at least a few meters. Points already apart are kept as they are.
+ */
+export function apart(
+  a: LatLng,
+  b: LatLng,
+  distanceM: number,
+): [LatLng, LatLng] {
+  const metersPerLat = 111_320;
+  const metersPerLng = metersPerLat * Math.cos((a.lat * Math.PI) / 180);
+  const gap = Math.hypot(
+    (a.lat - b.lat) * metersPerLat,
+    (a.lng - b.lng) * metersPerLng,
+  );
+  if (gap >= 1) return [a, b];
+  const lat = (a.lat + b.lat) / 2;
+  const lng = (a.lng + b.lng) / 2;
+  const half = Math.max(distanceM, MIN_APART_M) / 2 / metersPerLng;
+  return [
+    { lat, lng: lng - half },
+    { lat, lng: lng + half },
+  ];
+}
