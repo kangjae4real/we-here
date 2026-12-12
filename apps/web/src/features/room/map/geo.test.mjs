@@ -1,7 +1,7 @@
 // Map overlay layout. `pnpm --filter web test` (Node strips the TS types).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { apart, fanOut } from "./geo.ts";
+import { apart, FIT_MAX_K, fanOut, frame, toWorld } from "./geo.ts";
 
 const dot = (id, who, x, y) => ({ id, who, x, y });
 const gap = (p, q) => Math.hypot(p.dx - q.dx, p.dy - q.dy);
@@ -68,4 +68,48 @@ test("a moment whose shots are already apart stays put", () => {
   const a = { lat: 37.5446, lng: 127.0559 };
   const b = { lat: 37.5447, lng: 127.056 };
   assert.deepEqual(apart(a, b, 14), [a, b]);
+});
+
+const scene = (over = {}) => ({
+  dots: "all",
+  heat: false,
+  ghostB: false,
+  focus: null,
+  moment: null,
+  hold: false,
+  until: null,
+  follow: null,
+  picked: null,
+  fit: null,
+  ...over,
+});
+const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+const pt = (id, lat, lng) => ({ id, who: "a", lat, lng, month: "2022-04" });
+
+test("a tapped cluster's fit zooms in on just its photos", () => {
+  const room = {
+    moments: [],
+    points: [
+      pt("near1", 37.5446, 127.0559),
+      pt("near2", 37.5448, 127.0561),
+      pt("far", 37.6, 127.2),
+    ],
+  };
+  const all = frame(room, scene(), inset, 400, 800);
+  const fit = frame(room, scene({ fit: ["near1", "near2"] }), inset, 400, 800);
+  assert.ok(fit.k > all.k * 8, `${fit.k} vs ${all.k}`);
+  // Centered between the two near photos, not the whole room.
+  const mid = toWorld({ lat: 37.5447, lng: 127.056 });
+  assert.ok(Math.abs(fit.c.x - mid.x) < 1 && Math.abs(fit.c.y - mid.y) < 1);
+});
+
+test("photos stored at one point zoom only as far as FIT_MAX_K", () => {
+  const room = {
+    moments: [],
+    points: [pt("1", 37.5446, 127.0559), pt("2", 37.5446, 127.0559)],
+  };
+  assert.equal(
+    frame(room, scene({ fit: ["1", "2"] }), inset, 400, 800).k,
+    FIT_MAX_K,
+  );
 });

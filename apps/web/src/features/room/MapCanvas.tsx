@@ -34,7 +34,15 @@ import type { Room } from "./model";
 // REST calls and must not reach the browser bundle.
 const CLIENT_ID = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
 
-type MapProps = { room: Room; scene: MapScene; inset: MapInset };
+type MapProps = {
+  room: Room;
+  scene: MapScene;
+  inset: MapInset;
+  /** A photo dot was tapped (its id), or the map around them (null). */
+  onPick?: (id: string | null) => void;
+  /** A cluster was tapped: the ids of its photos. */
+  onCluster?: (ids: string[]) => void;
+};
 
 export function MapCanvas(props: MapProps) {
   const naver = useNaverScript(CLIENT_ID);
@@ -197,7 +205,7 @@ function measure(map: naver.maps.Map) {
 /** Whole zoom levels only: px per world unit is then a power of two. */
 const snapToRaster = (k: number) => 2 ** Math.floor(Math.log2(k));
 
-function NaverLayer({ room, scene, inset }: MapProps) {
+function NaverLayer({ room, scene, inset, onPick, onCluster }: MapProps) {
   const navermaps = useNavermaps();
   const map = useMap();
   const ref = useRef<SVGSVGElement>(null);
@@ -209,6 +217,15 @@ function NaverLayer({ room, scene, inset }: MapProps) {
   // Without WebGL (or on a blocklisted GPU) Naver silently falls back to raster tiles.
   const [gl, setGl] = useState(true);
   const [size, setSize] = useState(() => map.getSize());
+  // A tap on the map itself (not a dot: the overlay sits beside the map's element) clears the pick.
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
+  useEffect(() => {
+    const listener = navermaps.Event.addListener(map, "click", () =>
+      pickRef.current?.(null),
+    );
+    return () => navermaps.Event.removeListener(listener);
+  }, [navermaps, map]);
 
   // GL fires bounds_changed on every frame of a drag, pinch or morph; writing three
   // CSS variables keeps the overlay glued to the map without re-rendering.
@@ -298,7 +315,14 @@ function NaverLayer({ room, scene, inset }: MapProps) {
           translate: ${inset.left}px ${-lift}px;
         }
       `}</style>
-      <Overlay ref={ref} room={room} scene={scene} scale={scale} />
+      <Overlay
+        ref={ref}
+        room={room}
+        scene={scene}
+        scale={scale}
+        onPick={onPick}
+        onCluster={onCluster}
+      />
     </>
   );
 }

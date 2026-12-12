@@ -28,11 +28,15 @@ export function PlaceholderMap({
   scene,
   inset,
   note = "네이버 지도 키 없음",
+  onPick,
+  onCluster,
 }: {
   room: Room;
   scene: MapScene;
   inset: MapInset;
   note?: string;
+  onPick?: (id: string | null) => void;
+  onCluster?: (ids: string[]) => void;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const cur = useRef<View | null>(null);
@@ -95,12 +99,21 @@ export function PlaceholderMap({
   }, [cx, cy, k, cramped, scene.hold, reduced, size.w, size.h]);
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: tapping the map clears a picked dot; the card has its own close button
     <div
       role="img"
       aria-label={`두 사람의 사진 위치 지도 미리보기 (${note})`}
       className="absolute inset-0 overflow-hidden bg-land"
+      onClick={() => onPick?.(null)}
     >
-      <Overlay ref={ref} room={room} scene={scene} scale={scale}>
+      <Overlay
+        ref={ref}
+        room={room}
+        scene={scene}
+        scale={scale}
+        onPick={onPick}
+        onCluster={onCluster}
+      >
         {scale > 0 && <BaseMap />}
       </Overlay>
       <span

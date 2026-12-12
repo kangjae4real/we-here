@@ -20,6 +20,7 @@ import {
 } from "./contract";
 import { HeatPanel } from "./heat/HeatPanel";
 import { MapCanvas } from "./MapCanvas";
+import { PickedPhoto } from "./map/PickedPhoto";
 import type { Room as RoomData } from "./model";
 import { RoomLoading } from "./RoomLoading";
 import { RecordsPanel } from "./records/RecordsPanel";
@@ -40,6 +41,9 @@ const FLOW_TITLE: Record<Flow, string> = {
 
 /** Screen px the mobile 07c card covers on a 390×844 frame (card top at y≈230). */
 const CARD_H = 610;
+/** The picked photo card (`PickedPhoto`: 64px thumbnail + 12px padding) and its gap above the sheet. */
+const PEEK_H = 88;
+const PEEK_GAP = 12;
 
 export function RoomScreen() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -95,6 +99,10 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [sheet, setSheet] = useState<SheetState>("mid");
   const [selected, setSelected] = useState<number | null>(null);
+  // The photo whose map dot was tapped: highlighted, with its card over the map.
+  const [picked, setPicked] = useState<string | null>(null);
+  // A tapped cluster's photos: the camera zooms in until they come apart.
+  const [fit, setFit] = useState<string[] | null>(null);
   // Replay scan: the timeline month drives which dots show; the camera follows a step behind.
   const scanMonth =
     tab === "replay" && !flow && !replay.moment
@@ -109,6 +117,10 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
   const [refocus, setRefocus] = useState(false);
   if (phase !== prevPhase) {
     setPrevPhase(phase);
+    if (phase !== null) {
+      setPicked(null);
+      setFit(null);
+    }
     if (prevPhase === null && phase === "approach") setSheet("collapsed");
     else if (
       prevPhase === "on" &&
@@ -142,11 +154,15 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
     if (replay.moment || replay.exploring) replay.closeMoment();
   }
   function selectTab(id: TabId) {
+    setPicked(null);
+    setFit(null);
     if (id !== "replay") leaveReplay();
     setTab(id);
     setSheet(id === "chat" ? "full" : "mid");
   }
   function openFlow(next: Flow) {
+    setPicked(null);
+    setFit(null);
     leaveReplay();
     setFlow(next);
     setSheet("full");
@@ -162,6 +178,11 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
   }
 
   const cardOn = phase === "on" && !flow;
+  // Dots take taps while they are just sitting there: not under a flow, a moment, or a playing scan.
+  const pickable = !flow && !replay.moment && !replay.playing;
+  const pickedPoint = pickable
+    ? room.points.find((p) => p.id === picked)
+    : undefined;
   const miniReplay =
     !desktop && !flow && tab === "replay" && sheet === "collapsed";
   const bodyKey = flow ?? (miniReplay ? "replay-mini" : tab);
@@ -218,9 +239,12 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
         ? (room.topPlaces[selected] ?? null)
         : null,
     moment: replay.moment,
-    hold: tab === "replay" && !flow && replay.exploring,
+    // A tapped cluster moves the camera even while looking around.
+    hold: tab === "replay" && !flow && replay.exploring && !(pickable && fit),
     until: scanMonth,
     follow,
+    picked: pickedPoint?.id ?? null,
+    fit: pickable ? fit : null,
   };
   const insetTop = 80 + viewport.top;
   const inset: MapInset = desktop
@@ -237,12 +261,58 @@ function Room({ room, session }: { room: RoomData; session: Session }) {
           : heights[sheet],
         left: 16,
       };
+  // The picked photo's card floats just above the sheet (or the map's bottom edge on
+  // desktop). The map treats it as more floating UI, so the camera keeps the dots, and
+  // Naver's logo, clear of it.
+  const peek =
+    pickedPoint && (desktop || sheet !== "full") ? pickedPoint : null;
+  const mapInset = peek
+    ? { ...inset, bottom: inset.bottom + PEEK_GAP + PEEK_H + PEEK_GAP }
+    : inset;
 
   return (
     <div ref={root} className="relative h-dvh overflow-hidden bg-land">
       <div className="absolute inset-0">
-        <MapCanvas room={room} scene={scene} inset={inset} />
+        <MapCanvas
+          room={room}
+          scene={scene}
+          inset={mapInset}
+          onPick={
+            pickable ? (id) => setPicked(id === picked ? null : id) : undefined
+          }
+          onCluster={
+            pickable
+              ? (ids) => {
+                  setPicked(null);
+                  setFit(ids);
+                }
+              : undefined
+          }
+        />
       </div>
+      <AnimatePresence>
+        {peek && (
+          <motion.div
+            key={peek.id}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12, transition: { duration: 0.15 } }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="pointer-events-none absolute z-20 flex justify-center transition-[bottom] duration-300"
+            style={{
+              left: inset.left,
+              right: inset.right,
+              bottom: inset.bottom + PEEK_GAP,
+            }}
+          >
+            <PickedPhoto
+              point={peek}
+              nickname={room[peek.who]?.nickname ?? "상대"}
+              onClose={() => setPicked(null)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
       <TopBar
         room={room}
         onSettings={() =>
